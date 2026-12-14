@@ -1,0 +1,3114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>쿠폰 자동 등록 입력</title>
+
+  <!-- 라이브러리 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+  <style>
+    /* 모듈 간 이동 탭 */
+    .module-nav {
+      width: 100%;
+      max-width: 800px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .module-nav a {
+      flex: 1;
+      min-width: 100px;
+      text-align: center;
+      padding: 10px 8px;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: "Pretendard", "Gulim", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #8c85a8;
+      background-color: #120e29;
+      border: 1px solid rgba(130, 110, 200, 0.3);
+      border-radius: 10px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    .module-nav a:hover {
+      border-color: #ffa600;
+      color: #ffa600;
+    }
+
+    .module-nav a.active {
+      background-color: #1a1538;
+      border-color: #ffa600;
+      color: #ffa600;
+      box-shadow: 0 0 12px rgba(255, 166, 0, 0.3);
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .module-nav a.home {
+      flex: 0 0 auto;
+      min-width: 60px;
+      color: #ffa600;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #0c0919;
+      font-family: 'Pretendard', "맑은 고딕", monospace, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 50px 20px;
+      color: #ffffff;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 800px;
+      position: relative;
+    }
+
+    /* 우측 스크롤 따라다니는 현재 쿠폰 표시 영역 스타일 */
+    .coupon-sidebar {
+      position: fixed;
+      top: 50px;
+      right: calc(50% - 400px - 215px); /* 메인 컨테이너 우측 바깥쪽 배치 */
+      width: 200px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #066B28;
+      border: 1px solid rgba(130, 110, 200, 0.3);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      text-align: center;
+    }
+
+    .coupon-sidebar-body {
+      padding: 18px 12px;
+      overflow-y: auto;
+    }
+
+    .coupon-sidebar-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: #ffffff;
+      margin-bottom: 16px;
+      letter-spacing: -0.3px;
+    }
+
+    .coupon-sidebar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .coupon-sidebar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .coupon-sidebar-row .coupon-sidebar-item {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+    }
+
+    .coupon-sidebar-del {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.28);
+      color: #ffd2c4;
+      font-size: 14px;
+      line-height: 1;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .coupon-sidebar-del:hover {
+      background: #e0431c;
+      color: #ffffff;
+    }
+
+    .undo-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      background: #1f1a3d;
+      border: 1px solid rgba(130, 110, 200, 0.5);
+      border-radius: 12px;
+      color: #ffffff;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      z-index: 300;
+    }
+
+    .undo-toast button {
+      background: #ffa600;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .coupon-sidebar-item {
+      display: block;
+      width: 100%;
+      padding: 10px 6px;
+      background-color: #027026;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      color: #D0D0D0;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .coupon-sidebar-item:hover {
+      background-color: #378D2C;
+      color: #ffffff;
+    }
+
+    .coupon-sidebar-item.active {
+      background-color: #CCCCCC;
+      border: 2px solid #027026;
+      border-radius: 20px;
+      color: #080557;
+      font-size: 15px;
+      font-weight: 500;
+      padding: 12px 8px;
+    }
+
+    .coupon-sidebar-add {
+      display: block;
+      width: 100%;
+      margin-top: auto;
+      padding: 18px 6px;
+      background: linear-gradient(180deg, #E85A25 10%, #F6B198 100%);
+      border: none;
+      border-radius: 0;
+      color: #353434;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .coupon-sidebar-add:hover {
+      background: linear-gradient(180deg, #F6B198 10%, #E85A25 100%);
+    }
+
+    .coupon-sidebar-zip {
+      display: block;
+      width: 100%;
+      flex: 0 0 auto;
+      padding: 16px 6px;
+      background: linear-gradient(180deg, #ffa600 0%, #e69500 100%);
+      border: none;
+      border-top: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 0;
+      color: #0c0919;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .coupon-sidebar-zip:hover {
+      background: linear-gradient(180deg, #ffbf40 0%, #ffa600 100%);
+    }
+
+    /* 화면이 좁을 때 우측 표시 영역 숨김 처리 (반응형) */
+    @media (max-width: 1240px) {
+      .coupon-sidebar {
+        display: none;
+      }
+    }
+
+    .img-folder-box {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px dashed rgba(130, 110, 200, 0.35);
+    }
+
+    .img-folder-btn {
+      padding: 10px 16px;
+      font-size: 13px;
+    }
+
+    .txt-mode-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 10px 0 6px;
+      font-size: 13px;
+    }
+
+    .txt-mode-row .excel-option { margin: 0; }
+
+    .img-folder-opt {
+      display: block;
+      margin: 10px 0 6px;
+      font-size: 13px;
+    }
+
+    /* ===== 접기/펼치기 패널 (Excel UPLOAD / 일괄 변경) ===== */
+    .fold-summary {
+      list-style: none;
+      cursor: pointer;
+      display: block;
+      text-align: center;
+      user-select: none;
+    }
+
+    .fold-summary::-webkit-details-marker { display: none; }
+    .fold-summary::marker { content: ""; }
+
+    .fold-summary .upload-title,
+    .fold-summary .bulk-title {
+      margin-bottom: 6px;
+    }
+
+    .fold-hint {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #8c85a8;
+      transition: color 0.2s;
+    }
+
+    .fold-summary:hover .fold-hint { color: #ffa600; }
+
+    .fold-hint-open { display: none; }
+    .fold-panel[open] .fold-hint-open { display: inline; }
+    .fold-panel[open] .fold-hint-closed { display: none; }
+
+    .fold-panel[open] > .fold-summary {
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(130, 110, 200, 0.3);
+    }
+
+    /* 패널마다 색 테두리: Excel UPLOAD = 빨강 계열 / 일괄 적용 = 보라 계열 (펼쳐도 구분되도록) */
+    details.fold-panel {
+      --panel-color: #8a7bd8;
+      border: 2px solid var(--panel-color);
+    }
+    #excel-fold { --panel-color: #ff6b6b; }
+    #bulk-fold  { --panel-color: #8a7bd8; }
+
+    details.fold-panel[open] {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--panel-color) 25%, transparent),
+                  0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .fold-panel[open] > .fold-summary {
+      border-bottom-color: var(--panel-color);
+    }
+
+    .fold-summary:hover .upload-title1 span { color: #ffa600; }
+
+    /* 상단 타이틀 바 */
+    .header-title-container {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+
+    .header-title {
+      font-family: monospace, sans-serif;
+      color: #ffa600;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      white-space: nowrap;
+      margin-right: 20px;
+    }
+
+    .header-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(255, 166, 0, 0.4) 0%, rgba(255, 166, 0, 0) 100%);
+    }
+
+    /* 이미지 업로드 섹션 카드 */
+    .upload-section {
+      background-color: #120e29;
+      border: 1px solid rgba(130, 110, 200, 0.3);
+      border-radius: 16px;
+      padding: 25px 20px;
+      text-align: center;
+      margin-bottom: 30px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .upload-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 15px;
+      line-height: 1.4;
+    }
+
+    .upload-title span {
+      font-size: 14px;
+      color: #F2AF45;
+    }
+
+    .upload-title1 span {
+      font-size: 13px;
+      font-weight: 800;
+      color: #4DABF9;
+    }
+
+
+    .upload-inputs {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      align-items: center;
+    }
+
+    .upload-box {
+      position: relative;
+      background: #1a1538;
+      padding: 20px;
+      border-radius: 12px;
+      border: 2px dashed rgba(255, 166, 0, 0.5);
+      font-size: 13px;
+      width: 100%;
+      box-sizing: border-box;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      color: #ffffff;
+    }
+
+    .upload-box:hover, .upload-box.dragover {
+      background-color: #221c47;
+      border-color: #ffa600;
+      box-shadow: 0 0 15px rgba(255, 166, 0, 0.3);
+    }
+
+    .upload-box input[type="file"] {
+      display: none;
+    }
+
+    .file-select-btn {
+      display: inline-block;
+      margin: 10px 0;
+      padding: 8px 18px;
+      background-color: #ffa600;
+      color: #0c0919;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .file-status {
+      margin: 6px 0;
+      font-weight: bold;
+      color: #ffa600;
+      word-break: break-all;
+    }
+
+    .upload-hint {
+      font-size: 13px;
+      color: #8c85a8;
+      margin-top: 5px;
+    }
+
+    /* Form 테이블 카드 */
+    .table-container {
+      background-color: #120e29;
+      border: 1px solid rgba(130, 110, 200, 0.3);
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      margin-bottom: 30px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      border: 1px solid rgba(130, 110, 200, 0.2);
+      padding: 10px 14px;
+      vertical-align: middle;
+      font-size: 14px;
+    }
+
+    th {
+      background-color: #1a1538;
+      color: #ffa600;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    td {
+      color: #e0e0e0;
+    }
+
+    /* 섹션 헤더 행 (신규등록 등) */
+    .section-row td {
+      background-color: #1a1538;
+      color: #ffa600;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    /* 폼 컨트롤 스타일링 */
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 8px 12px;
+      box-sizing: border-box;
+      background-color: #616062;
+      border: 1px solid rgba(130, 110, 200, 0.4);
+      border-radius: 6px;
+      color: #ffffff;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    /* 어드민 목록에 없는 브랜드 / 가맹점 표시 */
+    input.not-in-list,
+    input.missing-value,
+    textarea.missing-value {
+      border-color: #ff6b6b !important;
+      box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.25);
+    }
+
+    .upload-box.missing-value {
+      border-color: #ff6b6b !important;
+      box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.25);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: #ffa600;
+    }
+
+    input:disabled, select:disabled, textarea:disabled {
+      background-color: #181430;
+      color: #6c638e;
+      cursor: not-allowed;
+      border-color: rgba(130, 110, 200, 0.1);
+    }
+
+    .required::after {
+      content: " *";
+      color: #ff4d4d;
+    }
+
+    .radio-group label {
+      display: inline-block;
+      margin-right: 18px;
+      cursor: pointer;
+      color: #e0e0e0;
+    }
+
+    .radio-group input[type="radio"] {
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .checkbox-row label, .validity-container label {
+      cursor: pointer;
+      color: #e0e0e0;
+      font-weight: 600;
+    }
+
+    .checkbox-row input[type="checkbox"], .validity-container input[type="checkbox"] {
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    .validity-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .validity-container input[type="text"] {
+      flex: 1;
+    }
+
+    /* 버튼 스타일 */
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .btn-download {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(180deg, #ffa600 0%, #e69500 100%);
+      color: #0c0919;
+      font-size: 16px;
+      font-weight: 800;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(255, 166, 0, 0.3);
+      transition: all 0.2s;
+    }
+
+    .btn-download:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 20px rgba(255, 166, 0, 0.6);
+    }
+
+    .btn-auto {
+      width: 100%;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 800;
+      background-color: #1f874c;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(31, 135, 76, 0.3);
+      transition: all 0.2s;
+    }
+
+    .btn-auto:hover {
+      background-color: #25a25a;
+      transform: translateY(-2px);
+      box-shadow: 0 0 20px rgba(37, 162, 90, 0.5);
+    }
+
+    /* ===== 쿠폰 블록 (여러 건 등록용) ===== */
+    .coupon-block {
+      border: 2px solid rgba(255, 166, 0, 0.35);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 35px;
+      background-color: rgba(18, 14, 41, 0.5);
+    }
+
+    .coupon-block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(130, 110, 200, 0.3);
+    }
+
+    .coupon-block-title {
+      font-size: 24px;   
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: 1px;
+    }
+
+    .btn-remove-block {
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      background-color: #5a2230;
+      color: #ffb3c0;
+      border: 1px solid rgba(255, 100, 130, 0.4);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-remove-block:hover {
+      background-color: #7d2c40;
+      color: #ffffff;
+    }
+
+    .btn-add-block {
+      width: 100%;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 800;
+      border: none;
+      background: linear-gradient(180deg, #E85A25 20%, #F6B198 100%);
+      color: #212121;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-bottom: 30px;
+      transition: all 0.2s;
+    }
+
+    .btn-add-block:hover {
+      background: linear-gradient(180deg, #F6B198 20%, #E85A25 100%);
+      border: none;
+      transform: translateY(-2px);
+    }
+
+    /* ===== 엑셀 업로드 (상품 목록 → 쿠폰 자동 입력) ===== */
+    .excel-option {
+      display: inline-block;
+      margin-top: 14px;
+      cursor: pointer;
+      color: #e0e0e0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .excel-option input[type="checkbox"] {
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    .excel-summary {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background-color: #1a1538;
+      border: 1px solid rgba(31, 135, 76, 0.6);
+      border-radius: 10px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #e0e0e0;
+      white-space: pre-line;
+      word-break: break-all;
+    }
+
+    .excel-summary.error {
+      border-color: rgba(255, 100, 130, 0.6);
+      color: #ffb3c0;
+    }
+
+    /* ===== 쿠폰 선택 + 일괄 변경 ===== */
+    .block-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .block-select {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #e0e0e0;
+      background-color: #1a1538;
+      border: 1px solid rgba(130, 110, 200, 0.4);
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .block-select:has(input:checked) {
+      border-color: #ffa600;
+      color: #ffa600;
+    }
+
+    .block-select input[type="checkbox"] {
+      margin: 0;
+    }
+
+    .bulk-panel {
+      background-color: #120e29;
+      border: 1px solid rgba(130, 110, 200, 0.3);
+      border-radius: 16px;
+      padding: 22px 20px;
+      margin-bottom: 30px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .bulk-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      text-align: center;
+      line-height: 1.5;
+      margin-bottom: 4px;
+    }
+
+    .bulk-title span {
+      color: #ffa600;
+    }
+
+    .bulk-sub {
+      text-align: center;
+      font-size: 13px;
+      color: #8c85a8;
+      margin-bottom: 16px;
+    }
+
+    .bulk-select-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .bulk-count {
+      margin-left: auto;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffa600;
+    }
+
+    .bulk-mini-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      color: #e0e0e0;
+      background-color: #1a1538;
+      border: 1px solid rgba(130, 110, 200, 0.4);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .bulk-mini-btn:hover {
+      border-color: #ffa600;
+      color: #ffa600;
+    }
+
+    .bulk-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+      max-height: 120px;
+      overflow-y: auto;
+      padding: 2px;
+    }
+
+    .bulk-chip {
+      min-width: 52px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      color: #D0D0D0;
+      background-color: #027026;
+      border: 2px solid transparent;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .bulk-chip:hover {
+      background-color: #378D2C;
+      color: #ffffff;
+    }
+
+    .bulk-chip.on {
+      background-color: #ffa600;
+      border-color: #ffffff;
+      color: #0c0919;
+    }
+
+    .bulk-fields {
+      border: 1px solid rgba(130, 110, 200, 0.2);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .bulk-row {
+      display: grid;
+      grid-template-columns: 34% 1fr 74px;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      border-bottom: 1px solid rgba(130, 110, 200, 0.2);
+      font-size: 14px;
+    }
+
+    .bulk-row:last-child {
+      border-bottom: none;
+    }
+
+    .bulk-modes {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .bulk-modes label {
+      cursor: pointer;
+      color: #e0e0e0;
+      font-weight: 700;
+    }
+
+    .bulk-modes input[type="radio"] {
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .bulk-row:has(textarea) {
+      align-items: start;
+    }
+
+    .bulk-row.active {
+      background-color: rgba(255, 166, 0, 0.08);
+    }
+
+    .bulk-label {
+      font-weight: 700;
+      color: #e0e0e0;
+    }
+
+    .mk-note {
+      font-size: 12px;
+      color: #8c85a8;
+    }
+
+    .bulk-hint {
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e0e0e0;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+
+    .bulk-ctrl.radios label {
+      display: inline-block;
+      margin-right: 16px;
+      cursor: pointer;
+      color: #e0e0e0;
+    }
+
+    .bulk-ctrl.radios input[type="radio"] {
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .bulk-apply {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #8c85a8;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .bulk-row.active .bulk-apply {
+      color: #ffa600;
+    }
+
+    .bulk-apply input {
+      margin: 0;
+    }
+
+    .btn-bulk-apply {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 800;
+      font-family: inherit;
+      background-color: #1f874c;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(31, 135, 76, 0.3);
+      transition: all 0.2s;
+    }
+
+    .btn-bulk-apply:hover {
+      background-color: #25a25a;
+      transform: translateY(-2px);
+    }
+
+    .bulk-msg {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background-color: #1a1538;
+      border: 1px solid rgba(31, 135, 76, 0.6);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #e0e0e0;
+      white-space: pre-line;
+      word-break: break-all;
+    }
+
+    .bulk-msg.error {
+      border-color: rgba(255, 100, 130, 0.6);
+      color: #ffb3c0;
+    }
+  </style>
+</head>
+<body>
+
+
+  <div class="container">
+
+    <!-- 우측 현재 위치 쿠폰 표시 및 이동 사이드바 -->
+    <div class="coupon-sidebar">
+      <div class="coupon-sidebar-body">
+        <div class="coupon-sidebar-title">쿠폰 영역 확인</div>
+        <div id="coupon-sidebar-list" class="coupon-sidebar-list"></div>
+      </div>
+      <button type="button" class="coupon-sidebar-add" onclick="addCouponBlock()">➕ 쿠폰 추가  </button>
+      <button type="button" class="coupon-sidebar-zip" onclick="generateZipFile()" title="하단의 '쿠폰명.zip 파일 다운로드' 버튼과 같은 기능">📦 ZIP파일 다운</button>
+    </div>
+
+    <div class="header-title-container">
+      <div class="header-title">쿠폰 자동 등록 입력</div>
+      <div class="header-line"></div>
+    </div>
+
+    <!-- 엑셀 업로드: 상품 목록의 행 수만큼 쿠폰을 늘리고 상품 정보를 자동 입력 -->
+    <details class="upload-section fold-panel" id="excel-fold">
+      <summary class="fold-summary">
+        <div class="upload-title1">
+          <span>쿠폰 코드 및 금액 <br> Excel UP Load</span>
+        </div>        
+      </summary>
+      <div class="fold-body">
+      <div class="upload-box" id="excel-drop-zone" onclick="document.getElementById('excel-file').click();">
+        <input type="file" id="excel-file" accept=".xlsx,.xls" onchange="handleExcelSelect(this)">
+        <label><strong><b>상품 목록 엑셀</b></strong><br> <b>(상품명 · 상품연동코드 · 소비자가 · 판매가 · 제공가)</b></label>
+        <div><span class="file-select-btn">엑셀 선택 또는 여기에 드래그</span></div>
+        <div class="file-status" id="excel-filename">선택된 파일 없음</div>
+        <div class="upload-hint">* 엑셀 행 수만큼 쿠폰이 자동으로 늘어나고 쿠폰명 · 외부 쿠폰코드 · 소비자가격 · 판매가격 · 제공가격이 입력됩니다.<br>
+          * 계약처 · 사용기간 · 혜택 등 공통 항목은 쿠폰 #1에 먼저 입력한 뒤 올리면 모든 쿠폰에 복사됩니다.</div>
+      </div>
+      <label class="excel-option"><input type="checkbox" id="excel-brand-prefix"> 쿠폰명 앞에 브랜드명 붙이기</label>
+      <div id="excel-summary" class="excel-summary" style="display:none;"></div>
+
+      <div class="img-folder-box">
+        <input type="file" id="img-folder-input" webkitdirectory multiple style="display:none;" onchange="handleImageFolder(this)">
+        <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('img-folder-input').click();">🖼️ 이미지 폴더 선택 (상품연동코드로 자동 매칭)</button>
+        <label class="excel-option img-folder-opt"><input type="checkbox" id="img-overwrite" checked> 이미 들어 있는 이미지도 덮어쓰기</label>
+        <div class="upload-hint">* 파일명이 <b>상품연동코드_상품명.jpg</b> 형태면 첫 번째 _ 앞의 코드를 외부 쿠폰코드와 비교합니다. (하위 폴더 포함, 대소문자 무시)<br>
+          * 엑셀을 먼저 올려 외부 쿠폰코드가 입력된 상태에서 선택하세요.</div>
+        <div id="img-folder-summary" class="excel-summary" style="display:none;"></div>
+      </div>
+
+      <div class="img-folder-box">
+        <input type="file" id="txt-folder-input" webkitdirectory multiple style="display:none;" onchange="handleNoteFolder(this)">
+        <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('txt-folder-input').click();">📝 유의사항(TXT) 폴더 선택 (코드 · 상품명으로 자동 매칭)</button>
+        <label class="excel-option img-folder-opt"><input type="checkbox" id="txt-overwrite" checked> 이미 입력된 쿠폰혜택 및 유의사항도 덮어쓰기</label>
+        <div class="txt-mode-row">
+          <label class="excel-option"><input type="radio" name="txt-mode" value="match" checked> 쿠폰명 / 상품연동코드로 매칭 (기본)</label>
+          <label class="excel-option"><input type="radio" name="txt-mode" value="order"> 순서대로 입력 (파일명 순 → 쿠폰 #1부터)</label>
+        </div>
+        <div class="upload-hint">* <b>.txt</b> 파일명이 외부 쿠폰코드(<b>코드.txt</b> · <b>코드_상품명.txt</b>) 또는 상품명(쿠폰명, <b>상품명.txt</b>)과 같으면 내용을 쿠폰혜택 및 유의사항에 넣습니다. (하위 폴더 포함, 대소문자 무시)<br>
+          * <b>순서대로 입력</b>을 고르면 이름과 상관없이 TXT를 파일명 순으로 쿠폰 #1, #2, … 에 넣습니다. 실행 전에 대응표를 확인창으로 보여 줍니다.<br>
+          * 엑셀을 먼저 올려 외부 쿠폰코드 · 쿠폰명이 입력된 상태에서 선택하세요.</div>
+        <div id="txt-folder-summary" class="excel-summary" style="display:none;"></div>
+      </div>
+      </div>
+    </details>
+
+    <!-- 선택한 쿠폰의 옵션 일괄 변경 -->
+    <details class="bulk-panel fold-panel" id="bulk-fold">
+      <summary class="fold-summary">
+        <div class="upload-title1"><span>쿠폰 옵션 일괄 적용</span></div>        
+      </summary>
+      <div class="fold-body">
+      <div class="bulk-sub">변경할 쿠폰을 고르고, 바꿀 항목만 체크해서 적용하세요. (체크하지 않은 항목은 그대로 유지)</div>
+
+      <div class="bulk-select-bar">
+        <button type="button" class="bulk-mini-btn" id="bulk-select-all">전체 선택</button>
+        <button type="button" class="bulk-mini-btn" id="bulk-select-none">전체 해제</button>
+        <button type="button" class="bulk-mini-btn" id="bulk-select-invert">선택 반전</button>
+        <span class="bulk-count" id="bulk-count">선택 0 / 0</span>
+      </div>
+      <div class="bulk-chips" id="bulk-chips"></div>
+
+      <div class="bulk-fields" id="bulk-fields"></div>
+
+      <button type="button" class="btn-bulk-apply" id="bulk-apply-btn">옵션 일괄 적용</button>
+      <div id="bulk-msg" class="bulk-msg" style="display:none;"></div>
+      </div>
+    </details>
+
+    <!-- 마케팅프로그램 선택지 (B2B 전용). 목록에 없는 값도 직접 입력 가능 -->
+    <datalist id="marketing-program-list">
+      <option value="쿠팡 네잎크로버"></option>
+      <option value="G마켓 스탬프"></option>
+      <option value="OCB활성화_프로모션"></option>
+      <option value="OCB앱테크큐"></option>
+      <option value="Creative마케팅팀"></option>
+      <option value="알리익스프레스"></option>
+      <option value="오늘의집"></option>
+      <option value="옥션 스탬프"></option>
+      <option value="오늘의집 스탬프"></option>
+      <option value="포인트콘_100원딜"></option>
+      <option value="쇼핑스탬프"></option>
+      <option value="e쿠폰_럭키박스"></option>
+    </datalist>
+
+    <!-- 어드민 등록 목록 (아래 script 상단의 BRAND_LIST / MERCHANT_LIST 에서 채움) -->
+    <datalist id="brand-list"></datalist>
+    <datalist id="merchant-list"></datalist>
+
+    <div id="undo-toast" class="undo-toast">
+      <span id="undo-toast-msg"></span>
+      <button type="button" onclick="undoRemoveCoupon()">되돌리기</button>
+    </div>
+
+    <!-- 쿠폰 블록 영역 (여러 건 등록 시 이 블록이 복제됨) -->
+    <div id="coupon-blocks">
+    <div class="coupon-block">
+
+    <div class="coupon-block-head">
+      <span class="coupon-block-title">쿠폰 #1</span>
+      <div class="block-head-actions">
+        <label class="block-select"><input type="checkbox" class="block-select-cb"> 일괄 변경 선택</label>
+        <button type="button" class="btn-remove-block" onclick="removeCouponBlock(this)">✕ 이 쿠폰 삭제</button>
+      </div>
+    </div>
+
+    <!-- 이미지 업로드 영역 -->
+    <div class="upload-section">
+      <div class="upload-title">
+        쿠폰 이미지<span>&nbsp;&nbsp;UPLOAD</span>
+      </div>
+      <div class="upload-inputs">
+        <!-- 쿠폰 이미지 박스 -->
+        <div class="upload-box drop-zone-coupon-img" onclick="this.querySelector('.coupon-img-file').click();">
+          <input type="file" class="coupon-img-file" accept="image/*" onchange="handleCouponImgSelect(this)">
+          <label><strong><b>쿠폰이미지</b></strong><br> (규격: 500×500)</label>
+          <div><span class="file-select-btn">파일 선택 또는 여기에 드래그</span></div>
+          <div class="file-status coupon-img-filename">선택된 파일 없음</div>
+          <div class="upload-hint">* 업로드 시 자동으로 500×500으로 축소됩니다. (저장 시 coupon_N.jpg로 변경됨)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 데이터 입력 테이블 -->
+    <div class="table-container">
+      <table class="form-table">
+        <thead>
+          <tr>
+            <th style="width: 35%;">구분</th>
+            <th>입력값</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="required">계약명</td>
+            <td>예) 261118_e쿠폰_쿠프_커머스제휴팀_노브랜드버거_모바일금액권 2만원권 <br>예) 261118_공동구매_쿠프_커머스제휴팀_이디야커피_씨앗호떡
+                <input type="text" name="계약명" required></td>
+          </tr>
+          <tr>
+            <td class="required">계약처</td>
+            <td><input type="text" name="계약처" required></td>
+          </tr>
+          <tr>
+            <td class="required">사용 시작일</td>
+            <td><input type="date" name="사용 시작일" required></td>
+          </tr>
+          <tr>
+            <td class="required">사용 종료일</td>
+            <td><input type="date" name="사용 종료일" value="2999-12-31" required></td>
+          </tr>
+          <tr>
+            <td class="required">가맹점</td>
+            <td><input type="text" name="가맹점" list="merchant-list" autocomplete="off" placeholder="목록에서 선택 (B2B는 자동 입력)" required></td>
+          </tr>
+          <tr class="checkbox-row">
+            <td colspan="2">
+              <label>
+                <input type="checkbox" class="diff-use-site-cb" checked onclick="toggleUseSiteRow(this)">
+                계약처와 사용처가 동일하지 않음
+              </label>
+            </td>
+          </tr>
+          <tr class="row-use-site-name" style="display:table-row;">
+            <td class="required">고객에게 보여질 사용처</td>
+            <td><input type="text" name="고객에게 보여질 사용처" required></td>
+          </tr>
+
+          <tr class="section-row">
+            <td colspan="2">신규등록</td>
+          </tr>
+
+          <tr>
+            <td class="required">쿠폰명</td>
+            <td><input type="text" name="쿠폰명" required></td>
+          </tr>
+          <tr>
+            <td class="required">쿠폰혜택 및 유의사항</td>
+            <td><textarea name="쿠폰혜택 및 유의사항" required></textarea></td>
+          </tr>
+          <tr>
+            <td>노출채널</td>
+            <td><input type="text" value="OK캐쉬백" disabled></td>
+          </tr>
+          <tr>
+            <td>리스트 노출</td>
+            <td class="radio-group">
+              <label><input type="radio" name="리스트 노출" value="노출"> 노출</label>
+              <label><input type="radio" name="리스트 노출" value="비노출" checked> 비노출</label>
+            </td>
+          </tr>
+          <tr>
+            <td>서비스타입</td>
+            <td class="radio-group">
+              <label><input type="radio" name="서비스타입" value="e쿠폰" checked> e쿠폰</label>
+              <label><input type="radio" name="서비스타입" value="공동구매"> 공동구매</label>
+            </td>
+          </tr>
+          <tr>
+            <td>쿠폰유형</td>
+            <td class="radio-group">
+              <label><input type="radio" name="쿠폰유형" value="교환형" checked> 교환형</label>
+              <label><input type="radio" name="쿠폰유형" value="금액권"> 금액권</label>
+            </td>
+          </tr>
+          <tr>
+            <td>쿠폰타입</td>
+            <td class="radio-group">
+              <label><input type="radio" name="쿠폰타입" value="외부 연동형" checked> 외부 연동형</label>
+              <label><input type="radio" name="쿠폰타입" value="외부 연동형-직영업"> 외부 연동형-직영업</label>
+            </td>
+          </tr>
+          <tr>
+            <td>연동구분</td>
+            <td class="radio-group">
+              <label><input type="radio" name="연동구분" value="쿠프마케팅" checked> 쿠프마케팅</label>
+              <label><input type="radio" name="연동구분" value="즐거운"> 즐거운</label>
+              <label><input type="radio" name="연동구분" value="기프티콘"> 기프티콘</label>
+            </td>
+          </tr>
+          <tr>
+            <td>상품구분</td>
+            <td class="radio-group">
+              <label><input type="radio" name="상품구분" value="일반상품" checked> 일반상품</label>
+              <label><input type="radio" name="상품구분" value="배송상품"> 배송상품</label>
+              <label><input type="radio" name="상품구분" value="번들상품"> 번들상품</label>
+            </td>
+          </tr>
+          <tr>
+            <td>쿠폰구분</td>
+            <td class="radio-group">
+              <label><input type="radio" name="쿠폰구분" value="B2C" checked> B2C</label>
+              <label><input type="radio" name="쿠폰구분" value="B2B"> B2B</label>
+            </td>
+          </tr>
+          <tr class="row-marketing-program" style="display:none;">
+            <td class="required">마케팅프로그램<br><span class="mk-note">(B2B 선택 시)</span></td>
+            <td><input type="text" name="마케팅프로그램" list="marketing-program-list" placeholder="선택하세요" autocomplete="off" required></td>
+          </tr>
+          <tr>
+            <td class="required">브랜드</td>
+            <td><input type="text" name="브랜드" list="brand-list" autocomplete="off" placeholder="어드민 브랜드 목록에서 선택" required></td>
+          </tr>
+          <tr>
+            <td class="required">외부 쿠폰코드</td>
+            <td><input type="text" name="외부 쿠폰코드" required></td>
+          </tr>
+          <tr>
+            <td>쿠폰난수</td>
+            <td><input type="text" value="일반난수" disabled></td>
+          </tr>
+          <tr>
+            <td class="required">소비자가격</td>
+            <td><input type="number" name="소비자가격" required></td>
+          </tr>
+          <tr>
+            <td class="required">판매가격</td>
+            <td><input type="number" name="판매가격" required></td>
+          </tr>
+          <tr>
+            <td class="required">제공가격</td>
+            <td><input type="number" name="제공가격" required></td>
+          </tr>
+          <tr>
+            <td class="required">총 발급수량</td>
+            <td>* 발급 수량 제한이 없을 경우 0
+            <input type="number" name="총 발급수량" value="0" required></td>
+          </tr>
+          <tr>
+            <td>일 발급수량</td>
+            <td>* 발급 수량 제한이 없을 경우 0
+            <input type="number" name="일 발급수량" value="0"></td>
+          </tr>
+          <tr>
+            <td class="required">유효기간</td>
+            <td>
+              <div class="validity-container">
+                <input type="text" name="유효기간" value="366" required>
+                <label>
+                  <input type="checkbox" class="no-extension-cb"> 기간연장 불가
+                </label>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="required">1인당 발급 수량</td>
+            <td><input type="number" name="1인당 발급 수량"  value="0" required></td>
+          </tr>
+          <tr>
+            <td>회원구분</td>
+            <td class="radio-group">
+              <label><input type="radio" name="회원구분" value="일반" checked> 일반</label>
+              <label><input type="radio" name="회원구분" value="오키클럽"> 오키클럽</label>
+              <label><input type="radio" name="회원구분" value="신규회원"> 신규회원</label>
+            </td>
+          </tr>
+          <tr>
+            <td class="required">노출우선순위</td>
+            <td><input type="number" name="노출우선순위" value="100" required></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    </div>
+    </div>
+    <!-- /coupon-blocks -->
+
+    <button type="button" class="btn-add-block" onclick="addCouponBlock()">➕ 추가 쿠폰 등록 </button>
+
+    <!-- 하단 버튼 영역 -->
+    <div class="btn-group">
+      <button class="btn-download" onclick="generateZipFile()">쿠폰명.zip 파일 다운로드</button>
+      <button class="btn-auto" onclick="autoRegister()">🚀 자동 등록 실행▶️</button>
+    </div>
+
+  </div>
+
+  <script>
+    // ===== 어드민 등록 목록 (어드민 드롭다운과 같은 이름만 자동 등록이 됩니다) =====
+    // 목록이 바뀌면 아래 두 배열만 고치면 됩니다.
+    // 브랜드: 어드민 '브랜드' 드롭다운 목록
+    const BRAND_LIST = ["60계치킨", "AHC", "BBQ", "BHC", "CJ", "CJ푸드빌", "CU", "GS The Fresh", "GS25", "KFC", "LG생활건강", "YES24", "공차", "교보문고", "교촌치킨", "굽네치킨", "깐부치킨", "깨끗한나라", "네이버웹툰", "네이버페이포인트", "노랑통닭", "노모어 피자", "노브랜드버거", "노웨이", "노티드", "다담은", "다이소", "더벤티", "더블유드레스룸", "던킨", "도미노피자", "도서문화상품권", "동서식품", "동원", "또래오래", "뚜레쥬르", "랑방", "롯데리아", "롯데마트", "롯데상품권", "리디", "맘스터치", "매드포갈릭", "맥도날드", "메가MGC커피", "메가박스", "메디팜", "몽클레르", "반올림피자", "배달의민족", "배스킨라빈스", "버거킹", "블랙페블", "빽다방", "설빙", "소낙스", "쉐이크쉑", "슈가버블", "스타벅스", "신세계상품권", "신세계이마트", "아웃백", "아이파킹", "아트박스", "아티제", "올리브영", "웨이브", "이디야커피", "이마트24", "이삭토스트", "제이준", "지미추", "처갓집 양념치킨", "카카오톡선물하기", "커블체어", "커피빈", "컬리", "컴포즈커피", "코치", "콕스타", "쿠팡상품권", "쿠팡이츠", "크리스피크림", "투썸플레이스", "파리바게뜨", "파리크라상", "파스쿠찌", "파파존스", "폴바셋", "푸라닭", "피자헛", "한국문화진흥", "할리스", "해피콘 상품권", "현대h포인트", "훌라"];
+
+    // 가맹점: [표시 이름(코드 포함), 용도]  — '사용안함'은 제외. B2B 쿠폰은 B2B (0) 으로 자동 입력.
+    const MERCHANT_LIST = [["B2B (0)", "B2B 럭키박스 등록용 가맹점"], ["포인트콘_쿠폰 (90592117)", "e쿠폰(쿠프마케팅)"], ["포인트콘_상품권 (90592500)", "e쿠폰(쿠프마케팅)"], ["포인트콘 쿠폰_즐거운 (90592985)", "e쿠폰(즐거운)"], ["포인트콘_기프티콘 (90593169)", "e쿠폰(기프티콘)"], ["포인트콘_기프티콘상품권 (90593181)", "e쿠폰(기프티콘_상품권)"], ["공동구매_쿠프 (90593231)", "공동구매(쿠프마케팅)"], ["공동구매_쿠프 상품권 (90593232)", "공동구매(쿠프마케팅)"], ["공동구매_즐거운 (90593233)", "공동구매(즐거운)"], ["공동구매_기프티콘 (90593234)", "공동구매(기프티콘)"], ["공동구매_기프티콘 상품권 (90593235)", "공동구매(기프티콘)"], ["공동구매_배송(풍성) (90593236)", "배송상품업체"], ["공동구매_배송(유케이) (90593276)", "배송상품업체"], ["공동구매_배송(베데스다) (90593299)", "배송상품업체"], ["공동구매_배송(티켓몰) (90593328)", "배송상품업체"], ["공동구매_배송(서광물류) (90593361)", "배송상품업체"]];
+    const B2B_MERCHANT = 'B2B (0)';
+
+    // 비교용: 소문자 + 공백/구분 기호 제거
+    function listKey(v) {
+      return String(v == null ? '' : v).toLowerCase().replace(/[\s\-_()\[\]]/g, '');
+    }
+
+    const BRAND_KEYS = new Map(BRAND_LIST.map(b => [listKey(b), b]));
+    const MERCHANT_KEYS = new Map(MERCHANT_LIST.map(m => [listKey(m[0]), m[0]]));
+
+    (function fillAdminDatalists() {
+      const bl = document.getElementById('brand-list');
+      BRAND_LIST.forEach(b => { const o = document.createElement('option'); o.value = b; bl.appendChild(o); });
+      const ml = document.getElementById('merchant-list');
+      MERCHANT_LIST.forEach(m => {
+        const o = document.createElement('option');
+        o.value = m[0];
+        o.label = m[1];
+        ml.appendChild(o);
+      });
+    })();
+
+    // 엑셀 브랜드명 → 어드민 목록의 정확한 이름. { name, ok, fuzzy }
+    //  1) 공백/기호만 다른 같은 이름  2) 한쪽이 다른 쪽을 포함하고 후보가 하나뿐일 때(3글자 이상)
+    function resolveBrand(raw) {
+      const name = String(raw == null ? '' : raw).trim();
+      if (!name) return { name: '', ok: true, fuzzy: false };
+      const k = listKey(name);
+      if (BRAND_KEYS.has(k)) {
+        const exact = BRAND_KEYS.get(k);
+        return { name: exact, ok: true, fuzzy: exact !== name };
+      }
+      if (k.length >= 3) {
+        const cands = BRAND_LIST.filter(b => {
+          const bk = listKey(b);
+          return bk.length >= 3 && (bk.includes(k) || k.includes(bk));
+        });
+        if (cands.length === 1) return { name: cands[0], ok: true, fuzzy: true };
+      }
+      return { name: name, ok: false, fuzzy: false };
+    }
+
+    // ===== 필수 항목 검사 (발급수량 3종 외에는 모두 비어 있으면 어드민 등록이 실패한다) =====
+    // 번호 목록을 '#1~#3, #5' 형태로 줄여 보여 준다.
+    function fmtNums(nums) {
+      const out = [];
+      for (let i = 0; i < nums.length; ) {
+        let j = i;
+        while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+        out.push(j - i >= 2 ? `#${nums[i]}~#${nums[j]}` : nums.slice(i, j + 1).map(n => '#' + n).join(', '));
+        i = j + 1;
+      }
+      return out.join(', ');
+    }
+
+    // 한 쿠폰에서 비어 있는 필수 항목을 모은다. 숨겨진 행(B2B가 아닐 때 마케팅프로그램 등)은 제외.
+    function findMissingFields(block, withImage) {
+      const out = [];
+      block.querySelectorAll('.form-table [required]').forEach(el => {
+        const row = el.closest('tr');
+        if (row && row.style.display === 'none') return;
+        if (!el.value || !el.value.trim()) {
+          const label = row ? row.cells[0].innerText.replace('*', '').split('\n')[0].trim()
+                            : (el.dataset.name || el.getAttribute('name'));
+          out.push({ el: el, label: label });
+        }
+      });
+      if (withImage) {
+        const img = block.querySelector('.coupon-img-file');
+        if (!img || img.files.length === 0) {
+          out.push({ el: img ? img.closest('.upload-box') : null, label: '쿠폰이미지' });
+        }
+      }
+      return out;
+    }
+
+    // 모든 쿠폰의 비어 있는 필수 항목에 빨간 테두리를 표시하고 { byLabel: Map(항목→번호들), all: [...] } 를 돌려 준다.
+    function markMissingFields(limit, withImage, skipLabels) {
+      const byLabel = new Map();
+      const all = [];
+      getBlocks().forEach((block, i) => {
+        if (limit != null && i >= limit) return;
+        findMissingFields(block, withImage).forEach(m => {
+          if (skipLabels && skipLabels.has(m.label)) return;
+          if (m.el) { m.el.classList.add('missing-value'); m.el.title = `${m.label}이(가) 비어 있습니다.`; }
+          if (!byLabel.has(m.label)) byLabel.set(m.label, []);
+          byLabel.get(m.label).push(i + 1);
+          all.push({ no: i + 1, label: m.label, el: m.el });
+        });
+      });
+      return { byLabel: byLabel, all: all };
+    }
+
+    // 값이 채워진 칸의 빨간 테두리를 걷어 낸다.
+    function refreshMissingMarks() {
+      document.querySelectorAll('.coupon-block .missing-value').forEach(el => {
+        let filled;
+        if (el.classList.contains('upload-box')) {
+          const f = el.querySelector('.coupon-img-file');
+          filled = !!f && f.files.length > 0;
+        } else {
+          filled = !!el.value && el.value.trim() !== '';
+        }
+        if (filled) { el.classList.remove('missing-value'); el.title = ''; }
+      });
+    }
+
+    function isKnownMerchant(v) {
+      return MERCHANT_KEYS.has(listKey(v));
+    }
+
+    // 쿠폰 한 개의 브랜드 / 가맹점 입력칸에 '목록에 없음' 표시
+    function updateListMarks(block) {
+      [['브랜드', v => BRAND_KEYS.has(listKey(v)), '어드민 브랜드 목록에 없는 이름입니다.'],
+       ['가맹점', v => isKnownMerchant(v), '어드민 가맹점 목록에 없는 이름입니다.']].forEach(([key, ok, msg]) => {
+        const el = block.querySelector(`[data-name="${key}"]`);
+        if (!el) return;
+        const bad = el.value.trim() !== '' && !ok(el.value);
+        el.classList.toggle('not-in-list', bad);
+        el.title = bad ? msg : '';
+      });
+    }
+
+    // 템플릿 구조 (키 이름 정확히 일치시킴)
+    const COUPON_TEMPLATE = [
+      ["계약명", null, null],
+      ["계약처", null, null],
+      ["사용 시작일", null, null],
+      ["사용 종료일", null, null],
+      ["가맹점", null, null],
+      ["계약처와 사용처가 동일하지 않음", null, null],
+      ["고객에게 보여질 사용처", null, null],
+      ["신규등록", "", "click"],
+      ["쿠폰명", null, null],
+      ["쿠폰이미지", null, null],
+      ["쿠폰혜택 및 유의사항", null, null],
+      ["노출채널", "OK캐쉬백", null],
+      ["리스트 노출", null, null],
+      ["서비스타입", null, null],
+      ["쿠폰유형", null, null],
+      ["쿠폰타입", null, null],
+      ["연동구분", null, null],
+      ["상품구분", null, null],
+      ["쿠폰구분", null, null],
+      ["마케팅프로그램", null, null],
+      ["브랜드", null, null],
+      ["외부 쿠폰코드", null, null],
+      ["쿠폰난수", "일반난수", null],
+      ["소비자가격", null, null],
+      ["판매가격", null, null],
+      ["제공가격", null, null],
+      ["총 발급수량", null, null],
+      ["일 발급수량", null, null],
+      ["유효기간", null, null],
+      ["기간연장 불가", null, null],
+      ["1인당 발급 수량", null, null],
+      ["회원구분", null, null],
+      ["노출우선순위", null, null]
+    ];
+
+    // ===== 쿠폰 블록 관리 (여러 건 등록) =====
+
+    function getBlocks() {
+      return Array.from(document.querySelectorAll('#coupon-blocks .coupon-block'));
+    }
+
+    // 스크롤 위치에 따라 현재 보이는 쿠폰 번호를 사이드바에 반영하는 관찰자
+    let observer = null;
+    let currentActiveIdx = 1;
+
+    function setActiveSidebarItem(idx) {
+      currentActiveIdx = idx;
+      document.querySelectorAll('.coupon-sidebar-item').forEach(item => {
+        item.classList.toggle('active', Number(item.dataset.index) === Number(idx));
+      });
+    }
+
+    function jumpToCoupon(idx) {
+      const block = getBlocks().find(b => Number(b.dataset.index) === Number(idx));
+      if (block) {
+        block.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveSidebarItem(idx);
+      }
+    }
+
+    // 쿠폰 블록 개수에 맞춰 사이드바 이동 버튼 목록을 다시 그린다.
+    function renderSidebarList() {
+      const list = document.getElementById('coupon-sidebar-list');
+      if (!list) return;
+
+      list.innerHTML = '';
+      getBlocks().forEach((block, i) => {
+        const idx = i + 1;
+        const row = document.createElement('div');
+        row.className = 'coupon-sidebar-row';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'coupon-sidebar-item';
+        btn.dataset.index = idx;
+        btn.innerText = `쿠폰 #${idx}`;
+        btn.onclick = () => jumpToCoupon(idx);
+        row.appendChild(btn);
+
+        // 쿠폰이 2개 이상일 때만 바로 삭제(✕) 버튼 표시
+        if (getBlocks().length > 1) {
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'coupon-sidebar-del';
+          del.title = `쿠폰 #${idx} 삭제`;
+          del.innerText = '✕';
+          del.onclick = (e) => { e.stopPropagation(); removeCouponByIndex(idx); };
+          row.appendChild(del);
+        }
+        list.appendChild(row);
+      });
+
+      setActiveSidebarItem(currentActiveIdx);
+    }
+
+    function initScrollObserver() {
+      if (observer) observer.disconnect();
+
+      const options = {
+        root: null,
+        rootMargin: '-20% 0px -60% 0px', // 화면 상단 부근에 진입할 때 감지
+        threshold: 0
+      };
+
+      observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            setActiveSidebarItem(entry.target.dataset.index);
+          }
+        });
+      }, options);
+
+      getBlocks().forEach(block => observer.observe(block));
+    }
+
+    // 블록 번호 갱신 + 라디오/체크박스 name을 블록별로 유일하게 만들어
+    // 블록끼리 선택이 서로 간섭하지 않도록 처리한다.
+    function refreshBlocks() {
+      const blocks = getBlocks();
+      blocks.forEach((block, i) => {
+        const idx = i + 1;
+        block.dataset.index = idx;
+        block.querySelector('.coupon-block-title').innerText = `쿠폰 #${idx}`;
+
+        block.querySelectorAll('input[name], textarea[name], input[data-name], textarea[data-name]').forEach(el => {
+          if (!el.dataset.name) {
+            el.dataset.name = el.getAttribute('name');
+          }
+          el.setAttribute('name', `${el.dataset.name}__b${idx}`);
+        });
+
+        // 블록이 1개일 때는 삭제 버튼 숨김
+        const removeBtn = block.querySelector('.btn-remove-block');
+        if (removeBtn) {
+          removeBtn.style.display = blocks.length > 1 ? 'inline-block' : 'none';
+        }
+      });
+
+      initScrollObserver();
+      renderSidebarList();
+      syncBulkUI();
+      blocks.forEach(updateListMarks);
+    }
+
+    document.getElementById('coupon-blocks').addEventListener('input', (e) => {
+      const t = e.target;
+      refreshMissingMarks();
+      if (t && t.dataset && (t.dataset.name === '브랜드' || t.dataset.name === '가맹점')) {
+        updateListMarks(t.closest('.coupon-block'));
+      }
+    });
+    document.getElementById('coupon-blocks').addEventListener('change', refreshMissingMarks);
+
+    function addCouponBlock(skipScroll) {
+      const blocks = getBlocks();
+      const source = blocks[blocks.length - 1];
+      const clone = source.cloneNode(true);
+
+      // [버그 수정] 복제본 라디오의 name이 원본과 같은 채로 DOM에 붙으면
+      // 같은 라디오 그룹으로 묶여 복제본의 체크가 원본의 체크를 해제해 버린다.
+      // (그 결과 앞 쿠폰들의 라디오 선택이 비고 마지막 쿠폰에만 값이 남음)
+      // 붙이기 전에 복제본 라디오를 임시 고유 이름으로 분리해 둔다.
+      // 정식 이름(__bN)은 이후 refreshBlocks()가 data-name 기준으로 다시 붙인다.
+      const tmpPrefix = 'tmp' + Date.now() + '_';
+      clone.querySelectorAll('input[type="radio"]').forEach(r => {
+        const base = r.dataset.name || r.getAttribute('name') || '';
+        r.setAttribute('name', tmpPrefix + base);
+      });
+
+      // cloneNode는 select/textarea/checkbox 상태 및 파일을 완전히 복사하지 못하므로
+      // 원본 값을 하나씩 다시 옮겨준다.
+      const srcFields = source.querySelectorAll('input, textarea, select');
+      const dstFields = clone.querySelectorAll('input, textarea, select');
+
+      srcFields.forEach((src, i) => {
+        const dst = dstFields[i];
+        if (!dst) return;
+
+        if (src.type === 'checkbox' || src.type === 'radio') {
+          dst.checked = src.checked;
+        } else if (src.type === 'file') {
+          // 선택된 이미지 파일도 그대로 복사
+          if (src.files && src.files.length > 0) {
+            const dt = new DataTransfer();
+            dt.items.add(src.files[0]);
+            dst.files = dt.files;
+          }
+        } else {
+          dst.value = src.value;
+        }
+      });
+
+      // 복제된 쿠폰은 '일괄 변경 선택' 상태를 가져오지 않는다.
+      const cloneSel = clone.querySelector('.block-select-cb');
+      if (cloneSel) cloneSel.checked = false;
+
+      document.getElementById('coupon-blocks').appendChild(clone);
+      setupBlock(clone);
+      refreshBlocks();
+      syncMarketingRow(clone);
+
+      // 엑셀 업로드처럼 여러 개를 한꺼번에 추가할 때는 스크롤하지 않는다.
+      if (skipScroll !== true) {
+        clone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return clone;
+    }
+
+    function removeCouponBlock(btn) {
+      if (getBlocks().length <= 1) {
+        alert('쿠폰 블록은 최소 1개가 필요합니다.');
+        return;
+      }
+      if (!confirm('이 쿠폰 블록을 삭제할까요?')) return;
+
+      btn.closest('.coupon-block').remove();
+      refreshBlocks();
+    }
+
+    // ===== 사이드바 ✕: 확인 없이 바로 삭제하되, 잠시 동안 '되돌리기' 가능 =====
+    const removedStack = [];   // { block, index } 최근 삭제 순
+    let undoTimer = null;
+
+    function showUndoToast(msg) {
+      const toast = document.getElementById('undo-toast');
+      document.getElementById('undo-toast-msg').innerText = msg;
+      toast.style.display = 'flex';
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => { toast.style.display = 'none'; }, 10000);
+    }
+
+    function removeCouponByIndex(idx) {
+      const blocks = getBlocks();
+      if (blocks.length <= 1) return;
+      const pos = idx - 1;
+      const block = blocks[pos];
+      if (!block) return;
+
+      removedStack.push({ block, index: pos });   // 노드를 보관하므로 입력값 · 선택한 이미지가 그대로 복원됨
+      if (removedStack.length > 30) removedStack.shift();
+      block.remove();
+      refreshBlocks();
+      showUndoToast(`쿠폰 #${idx} 삭제됨 (남은 쿠폰 ${getBlocks().length}건)`);
+    }
+
+    function undoRemoveCoupon() {
+      const item = removedStack.pop();
+      if (!item) return;
+      const container = document.getElementById('coupon-blocks');
+      const blocks = getBlocks();
+      if (item.index >= blocks.length) container.appendChild(item.block);
+      else container.insertBefore(item.block, blocks[item.index]);
+      refreshBlocks();
+      jumpToCoupon(item.index + 1);
+      if (removedStack.length > 0) {
+        showUndoToast(`쿠폰 #${item.index + 1} 복구됨 (되돌릴 삭제 ${removedStack.length}건 더 있음)`);
+      } else {
+        document.getElementById('undo-toast').style.display = 'none';
+      }
+    }
+
+    function setupBlock(block) {
+      const zone = block.querySelector('.drop-zone-coupon-img');
+      const input = block.querySelector('.coupon-img-file');
+      if (!zone || !input) return;
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        zone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.add('dragover');
+        }, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        zone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.remove('dragover');
+        }, false);
+      });
+
+      zone.addEventListener('drop', (e) => {
+        input.files = e.dataTransfer.files;
+        handleCouponImgSelect(input);
+      });
+    }
+
+    // 최초 1회 초기화
+    getBlocks().forEach(setupBlock);
+    refreshBlocks();
+
+    function checkSingleImage(input, targetW, targetH) {
+      const file = input.files[0];
+      const nameDisplay = input.closest('.coupon-block').querySelector('.coupon-img-filename');
+
+      if (!file) {
+        nameDisplay.innerText = "선택된 파일 없음";
+        return;
+      }
+
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+
+      img.onload = function() {
+        // 원본 비율과 무관하게 targetW x targetH로 강제 축소한다.
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+
+        const scale = Math.max(targetW / img.width, targetH / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const offsetX = (targetW - drawW) / 2;
+        const offsetY = (targetH - drawH) / 2;
+
+        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+        canvas.toBlob(function(blob) {
+          if (!blob) {
+            alert("이미지 변환에 실패했습니다.");
+            input.value = "";
+            nameDisplay.innerText = "선택된 파일 없음";
+            URL.revokeObjectURL(url);
+            return;
+          }
+
+          const baseName = file.name.replace(/\.[^.]+$/, '') || "coupon";
+          const resizedFile = new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+
+          const dt = new DataTransfer();
+          dt.items.add(resizedFile);
+          input.files = dt.files; refreshMissingMarks();
+
+          nameDisplay.innerText = `선택된 파일: ${file.name} (${targetW}x${targetH}로 자동 축소됨)`;
+          URL.revokeObjectURL(url);
+        }, "image/jpeg", 0.92);
+      };
+      img.onerror = function() {
+        alert("유효한 이미지 파일이 아닙니다.");
+        input.value = "";
+        nameDisplay.innerText = "선택된 파일 없음";
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+
+    function handleCouponImgSelect(input) {
+      checkSingleImage(input, 500, 500);
+    }
+
+    // ===== 엑셀 업로드: 쿠폰 블록 자동 확장 + 상품 정보 자동 입력 =====
+    //   상품명       → 쿠폰명
+    //   상품연동코드 → 외부 쿠폰코드
+    //   소비자가     → 소비자가격
+    //   판매가       → 판매가격   (판매가 열이 여러 개면 '등록가격' 열 우선)
+    //   제공가       → 제공가격
+    //   (브랜드명 열이 있으면 → 브랜드)
+
+    function normHeader(v) {
+      return String(v == null ? '' : v).replace(/\s+/g, '');
+    }
+
+    // 가격 셀 → 숫자 문자열 ("44,100" / "44100.00" / 44100 모두 "44100")
+    function toPrice(v) {
+      const s = String(v == null ? '' : v).replace(/[,\s원]/g, '');
+      if (s === '') return '';
+      const n = Number(s);
+      return Number.isFinite(n) ? String(Math.round(n)) : '';
+    }
+
+    // 유효기간 셀 → 일 수 ("60 일(발급일제외)" / "59일" / 60 → "60")
+    function toValidityDays(v) {
+      const m = String(v == null ? '' : v).match(/\d+/);
+      return m ? String(Number(m[0])) : '';
+    }
+
+    // 사용장소 / 유의사항 / 사용제한 → 쿠폰혜택 및 유의사항 본문 (값이 있는 항목만, 제목을 붙여 이어 붙임)
+    function buildBenefitText(parts) {
+      return parts
+        .filter(([, v]) => v && String(v).trim() !== '')
+        .map(([label, v]) => `[${label}]\n${String(v).replace(/\r\n?/g, '\n').trim()}`)
+        .join('\n\n');
+    }
+
+    // 시트(2차원 배열)에서 상품 목록을 뽑는다.
+    // 헤더(상품명 + 상품연동코드)가 없으면 null, 필수 열이 없으면 { error }
+    function parseCouponSheet(aoa) {
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(aoa.length, 20); i++) {
+        const cells = (aoa[i] || []).map(normHeader);
+        if (cells.some(c => c.includes('상품명')) && cells.some(c => c.includes('상품연동코드'))) {
+          headerIdx = i;
+          break;
+        }
+      }
+      if (headerIdx < 0) return null;
+
+      const rawHeader = (aoa[headerIdx] || []).map(h => String(h == null ? '' : h).trim());
+      const header = rawHeader.map(normHeader);
+      const findCol = (...preds) => {
+        for (const p of preds) {
+          const i = header.findIndex(p);
+          if (i >= 0) return i;
+        }
+        return -1;
+      };
+
+      const cols = {
+        name:     findCol(h => h === '상품명', h => h.includes('상품명')),
+        code:     findCol(h => h === '상품연동코드', h => h.includes('상품연동코드')),
+        brand:    findCol(h => h === '브랜드명', h => h.includes('브랜드')),
+        consumer: findCol(h => h === '소비자가', h => h.includes('소비자가')),
+        sale:     findCol(h => h.includes('등록가격'), h => h === 'SKP판매가', h => h.includes('SKP판매가'),
+                          h => h === '매체판매가', h => h.includes('판매가')),
+        offer:    findCol(h => h === '매체제공가', h => h.includes('제공가')),
+        validity: findCol(h => h === '유효기간', h => h.includes('유효기간')),   // 선택 열: 없어도 됨
+        imageUrl: findCol(h => h.toLowerCase() === '이미지url', h => h.toLowerCase().includes('이미지url')),   // 선택 열
+        place:    findCol(h => h === '사용장소', h => h.includes('사용장소')),       // 선택 열 (B2B 양식)
+        notice:   findCol(h => h === '유의사항', h => h.includes('유의사항')),       // 선택 열 (B2B 양식)
+        limit:    findCol(h => h === '사용제한', h => h.includes('사용제한'))        // 선택 열 (B2B 양식)
+      };
+
+      // 판매가 열이 없는 양식(B2B)은 판매가를 제공가와 같은 값으로 입력한다.
+      const labels = { name: '상품명', code: '상품연동코드', consumer: '소비자가', offer: '제공가' };
+      const missing = Object.keys(labels).filter(k => cols[k] < 0).map(k => labels[k]);
+      if (missing.length > 0) {
+        return { error: `필수 열을 찾지 못했습니다: ${missing.join(', ')}` };
+      }
+
+      const rows = [];
+      for (let i = headerIdx + 1; i < aoa.length; i++) {
+        const r = aoa[i] || [];
+        const cell = (c) => (c >= 0 && r[c] != null) ? String(r[c]).trim() : '';
+        const name = cell(cols.name);
+        const code = cell(cols.code);
+        if (!name && !code) continue; // 빈 줄 건너뜀
+
+        rows.push({
+          rowNo: i + 1, // 엑셀상의 행 번호
+          name: name,
+          code: code,
+          brand: cell(cols.brand),
+          consumer: toPrice(cell(cols.consumer)),
+          sale: toPrice(cell(cols.sale)),
+          offer: toPrice(cell(cols.offer)),
+          validity: toValidityDays(cell(cols.validity)),
+          imageUrl: /^https?:\/\//i.test(cell(cols.imageUrl)) ? cell(cols.imageUrl) : '',
+          benefit: buildBenefitText([
+            ['사용장소', cell(cols.place)],
+            ['유의사항', cell(cols.notice)],
+            ['사용제한', cell(cols.limit)]
+          ])
+        });
+        if (cols.sale < 0) rows[rows.length - 1].sale = rows[rows.length - 1].offer;
+      }
+      if (rows.length === 0) {
+        return { error: '상품 행이 없습니다.' };
+      }
+
+      return {
+        rows: rows,
+        hasBrand: cols.brand >= 0,
+        hasValidity: cols.validity >= 0,
+        hasBenefit: cols.place >= 0 || cols.notice >= 0 || cols.limit >= 0,
+        hasImageUrl: cols.imageUrl >= 0,
+        saleFromOffer: cols.sale < 0,
+        used: {
+          name: rawHeader[cols.name],
+          code: rawHeader[cols.code],
+          consumer: rawHeader[cols.consumer],
+          sale: cols.sale >= 0 ? rawHeader[cols.sale] : '',
+          offer: rawHeader[cols.offer],
+          validity: cols.validity >= 0 ? rawHeader[cols.validity] : ''
+        }
+      };
+    }
+
+    function setBlockField(block, key, value) {
+      const el = block.querySelector(`[data-name="${key}"]`);
+      if (!el) return;
+      el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // ===== 계약명 = [앞부분] + "_" + 쿠폰명 (쿠폰명은 항상 맨 뒤) =====
+    // 앞부분(base)은 쿠폰의 data-contract-base 에 따로 저장해 두어, 엑셀을 다시 올리거나
+    // 일괄 적용을 반복해도 쿠폰명이 중복으로 붙지 않는다. 사용자가 계약명을 직접 고치면 base 는 해제된다.
+    function composeContractName(base, couponName) {
+      base = (base || '').trim();
+      couponName = (couponName || '').trim();
+      if (!couponName) return base;
+      if (!base) return couponName;
+      if (base.endsWith(couponName)) return base;      // 이미 맨 뒤에 쿠폰명이 있으면 그대로
+      return /[_\s]$/.test(base) ? base + couponName : `${base}_${couponName}`;
+    }
+
+    function applyContractName(block, base) {
+      const el = block.querySelector('[data-name="계약명"]');
+      if (!el) return;
+      const nameEl = block.querySelector('[data-name="쿠폰명"]');
+      el.value = composeContractName(base, nameEl ? nameEl.value : '');
+      el.dispatchEvent(new Event('input', { bubbles: true }));   // (사용자 입력 감지 리스너가 base 를 지움)
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      block.dataset.contractBase = base || '';                  // 이벤트 뒤에 base 를 다시 기록
+    }
+
+    function currentContractBase(block) {
+      if (block.dataset.contractBase !== undefined) return block.dataset.contractBase;
+      const el = block.querySelector('[data-name="계약명"]');
+      return el ? el.value.trim() : '';
+    }
+
+    document.getElementById('coupon-blocks').addEventListener('input', (e) => {
+      const t = e.target;
+      if (t && t.dataset && t.dataset.name === '계약명') {
+        const block = t.closest('.coupon-block');
+        if (block) delete block.dataset.contractBase;          // 직접 수정 → 새 입력값이 base
+      }
+    });
+
+    const EXCEL_TARGET_KEYS = ['쿠폰명', '외부 쿠폰코드', '소비자가격', '판매가격', '제공가격'];
+
+    // 엑셀 행 수만큼 쿠폰 블록을 늘리고 값을 채운다. 취소하면 null.
+    function applyCouponRows(parsed, withBrandPrefix) {
+      const rows = parsed.rows;
+
+      // 이미 입력된 값을 덮어쓰게 되면 한 번 확인
+      const hasData = getBlocks().slice(0, rows.length).some(b =>
+        EXCEL_TARGET_KEYS.some(k => {
+          const el = b.querySelector(`[data-name="${k}"]`);
+          return el && el.value.trim() !== '';
+        })
+      );
+      if (hasData && !confirm('이미 입력된 쿠폰명 / 쿠폰코드 / 가격 / 유효기간 / 사용처 / 유의사항이 엑셀 값으로 덮어써집니다.\n계속할까요?')) {
+        return null;
+      }
+
+      // 부족한 만큼 마지막 쿠폰 블록을 복제해서 늘린다. (공통 항목도 같이 복사됨)
+      while (getBlocks().length < rows.length) {
+        addCouponBlock(true);
+      }
+
+      const blocks = getBlocks();
+      const warnings = [];
+
+      rows.forEach((r, i) => {
+        const block = blocks[i];
+        const couponName = (withBrandPrefix && r.brand) ? `${r.brand} ${r.name}` : r.name;
+
+        const contractBase = currentContractBase(block);   // 쿠폰명을 바꾸기 전에 base 확보
+        setBlockField(block, '쿠폰명', couponName);
+        applyContractName(block, contractBase);            // 계약명 = base + "_" + 쿠폰명
+        setBlockField(block, '외부 쿠폰코드', r.code);
+        setBlockField(block, '소비자가격', r.consumer);
+        setBlockField(block, '판매가격', r.sale);
+        setBlockField(block, '제공가격', r.offer);
+        if (parsed.hasBrand && r.brand) {
+          const rb = resolveBrand(r.brand);          // 어드민 목록의 정확한 이름으로 맞춤
+          setBlockField(block, '브랜드', rb.name);
+          if (!rb.ok) {
+            warnings.push(`쿠폰 #${i + 1}: 브랜드 "${r.brand}"이(가) 어드민 브랜드 목록에 없습니다. 어드민에 등록되기 전에는 자동 등록이 막힙니다.`);
+          } else if (rb.fuzzy) {
+            warnings.push(`쿠폰 #${i + 1}: 브랜드 "${r.brand}" → 어드민 이름 "${rb.name}"(으)로 맞췄습니다.`);
+          }
+
+          // 브랜드가 있으면 '고객에게 보여질 사용처'도 같은 값으로 입력한다.
+          // (사용처 행은 '계약처와 사용처가 동일하지 않음'이 체크돼 있어야 저장되므로 같이 켠다)
+          const diffCb = block.querySelector('.diff-use-site-cb');
+          if (diffCb && !diffCb.checked) {
+            diffCb.checked = true;
+            toggleUseSiteRow(diffCb);
+          }
+          setBlockField(block, '고객에게 보여질 사용처', rb.name);
+        }
+
+        // 쿠폰혜택 및 유의사항: 엑셀(사용장소/유의사항/사용제한)에 내용이 있을 때만 덮어쓴다.
+        if (parsed.hasBenefit && r.benefit) {
+          setBlockField(block, '쿠폰혜택 및 유의사항', r.benefit);
+        }
+
+        // 유효기간(일): 엑셀 값이 있을 때만 덮어쓴다.
+        if (parsed.hasValidity && r.validity) {
+          setBlockField(block, '유효기간', r.validity);
+        }
+
+        const miss = [];
+        if (!r.name) miss.push('상품명');
+        if (!r.code) miss.push('상품연동코드');
+        if (!r.consumer) miss.push('소비자가');
+        if (!r.sale && !parsed.saleFromOffer) miss.push('판매가');
+        if (!r.offer) miss.push('제공가');
+        if (miss.length > 0) {
+          warnings.push(`엑셀 ${r.rowNo}행 (쿠폰 #${i + 1}): ${miss.join(', ')} 값이 비어 있습니다.`);
+        }
+      });
+
+      // 비어 있는 필수 항목(발급수량 제외) 표시 + 경고. 위에서 이미 알린 상품 정보 항목은 제외한다.
+      if (!parsed.hasBrand) {
+        warnings.push('엑셀에 브랜드 열(브랜드명)이 없습니다. 브랜드는 직접 입력하거나 일괄 적용으로 넣어 주세요.');
+      }
+      const missing = markMissingFields(rows.length, false,
+        new Set(['쿠폰명', '외부 쿠폰코드', '소비자가격', '판매가격', '제공가격']));
+      missing.byLabel.forEach((nos, label) => {
+        warnings.push(`[${label}] 비어 있음 (어드민 필수): ${fmtNums(nos)}`);
+      });
+
+      return { count: rows.length, extraBlocks: blocks.length - rows.length, warnings: warnings };
+    }
+
+    // 엑셀의 이미지URL → 브라우저에서 내려받아 500x500 JPG로 줄여 각 쿠폰의 이미지로 지정한다.
+    // 이미지 서버가 다른 사이트(이 HTML 파일)의 직접 다운로드를 허용(CORS)하지 않으면 브라우저가 막으므로
+    // 그 경우는 실패로 집계하고, 이미지 폴더 선택으로 넣을 수 있게 안내한다.
+    async function downloadImagesFromUrls(rows, baseLines) {
+      const blocks = getBlocks();
+      const tasks = rows.map((r, i) => ({ r, no: i + 1, block: blocks[i] })).filter(t => t.r.imageUrl && t.block);
+      if (tasks.length === 0) return;
+
+      let done = 0, ok = 0;
+      const failed = [];
+      let corsSuspect = 0;
+
+      const refresh = (finished) => {
+        const lines = baseLines.slice();
+        lines.push(finished
+          ? `🖼️ 이미지 URL 다운로드 완료: 성공 ${ok}건 / 실패 ${failed.length}건 (총 ${tasks.length}건)`
+          : `🖼️ 이미지 URL 다운로드 중… ${done}/${tasks.length}`);
+        if (finished && failed.length) {
+          lines.push('⚠️ 이미지를 가져오지 못한 쿠폰: ' + failed.slice(0, 20).map(f => `#${f.no}`).join(', ') + (failed.length > 20 ? ` 외 ${failed.length - 20}건` : ''));
+          lines.push('   사유 예) ' + failed[0].reason);
+          if (corsSuspect > 0) {
+            lines.push('   ※ 이미지 서버가 브라우저 다운로드를 허용하지 않는 것으로 보입니다. 이미지를 PC에 받은 뒤 "이미지 폴더 선택"으로 넣어 주세요.');
+          }
+        }
+        showExcelSummary(lines.join('\n'), finished && ok === 0);
+      };
+      refresh(false);
+
+      let next = 0;
+      async function worker() {
+        while (next < tasks.length) {
+          const t = tasks[next++];
+          try {
+            const res = await fetch(t.r.imageUrl, { mode: 'cors', cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            if (!blob.type.startsWith('image/') && !/\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(t.r.imageUrl)) {
+              throw new Error('이미지 파일이 아닙니다.');
+            }
+            const raw = new File([blob], `${t.r.code || 'coupon'}.jpg`, { type: blob.type || 'image/jpeg' });
+            const resized = await resizeImageFile(raw, 500, 500);
+            const dt = new DataTransfer();
+            dt.items.add(resized);
+            const fileInput = t.block.querySelector('.coupon-img-file');
+            fileInput.files = dt.files; refreshMissingMarks();
+            t.block.querySelector('.coupon-img-filename').innerText =
+              `선택된 파일: ${t.r.imageUrl.split('/').slice(-3).join('/')} (URL 다운로드 · 500x500로 자동 축소됨)`;
+            ok++;
+          } catch (e) {
+            // fetch가 CORS 등으로 막히면 브라우저는 상세 사유 없이 TypeError("Failed to fetch")만 준다.
+            const isNet = e instanceof TypeError;
+            if (isNet) corsSuspect++;
+            failed.push({ no: t.no, reason: isNet ? '다운로드 차단 (Failed to fetch · CORS/네트워크)' : e.message });
+          }
+          done++;
+          if (done % 5 === 0) refresh(false);
+        }
+      }
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      refresh(true);
+    }
+
+    function showExcelSummary(text, isError) {
+      const box = document.getElementById('excel-summary');
+      box.textContent = text; // textContent: 엑셀 내용이 HTML로 해석되지 않도록
+      box.classList.toggle('error', !!isError);
+      box.style.display = 'block';
+    }
+
+    async function handleExcelSelect(input) {
+      const file = input.files && input.files[0];
+      const nameDisplay = document.getElementById('excel-filename');
+
+      if (!file) {
+        nameDisplay.innerText = '선택된 파일 없음';
+        return;
+      }
+      nameDisplay.innerText = `선택된 파일: ${file.name}`;
+
+      try {
+        if (typeof XLSX === 'undefined') {
+          throw new Error('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        }
+
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+
+        // 상품 목록 헤더가 있는 첫 번째 시트를 사용한다.
+        let parsed = null;
+        let sheetName = '';
+        let lastError = '';
+        for (const name of wb.SheetNames) {
+          const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: false });
+          const result = parseCouponSheet(aoa);
+          if (result && !result.error) {
+            parsed = result;
+            sheetName = name;
+            break;
+          }
+          if (result && result.error) lastError = `[${name}] ${result.error}`;
+        }
+
+        if (!parsed) {
+          showExcelSummary(
+            (lastError ? lastError + '\n' : '') +
+            "'상품명'과 '상품연동코드'가 들어 있는 헤더 행을 찾지 못했습니다.\n" +
+            '필요한 열: 상품명, 상품연동코드, 소비자가, 제공가 (판매가 열이 없으면 제공가와 같게 입력)', true);
+          return;
+        }
+
+        const withBrand = document.getElementById('excel-brand-prefix').checked;
+        const result = applyCouponRows(parsed, withBrand);
+        if (!result) {
+          nameDisplay.innerText = '선택된 파일 없음';
+          return;
+        }
+
+        const u = parsed.used;
+        const lines = [
+          `✅ ${result.count}건 반영 (시트: ${sheetName}) → 쿠폰 #1 ~ #${result.count}`,
+          `상품명(${u.name}) → 쿠폰명${withBrand ? ' (브랜드명 포함)' : ''}, 계약명 맨 뒤에 쿠폰명 붙임`,
+          `상품연동코드(${u.code}) → 외부 쿠폰코드`,
+          `소비자가(${u.consumer}) → 소비자가격`,
+          parsed.saleFromOffer ? '판매가 열 없음 → 판매가격 = 제공가와 동일하게 입력' : `판매가(${u.sale}) → 판매가격`,
+          `제공가(${u.offer}) → 제공가격`
+        ];
+        if (parsed.hasBrand) lines.push('브랜드명 → 브랜드, 고객에게 보여질 사용처 (브랜드가 있는 행)');
+        if (parsed.hasBenefit) lines.push('사용장소 · 유의사항 · 사용제한 → 쿠폰혜택 및 유의사항 ([항목명] 제목을 붙여 이어서 입력)');
+        if (parsed.hasValidity) lines.push(`유효기간(${u.validity}) → 유효기간(일)`);
+        if (result.extraBlocks > 0) {
+          lines.push(`※ 엑셀(${result.count}건)보다 많은 쿠폰 블록 ${result.extraBlocks}개는 그대로 두었습니다.`);
+        }
+        result.warnings.forEach(w => lines.push('⚠️ ' + w));
+        lines.push(parsed.hasImageUrl
+          ? '※ 계약명 등 쿠폰마다 달라지는 항목은 직접 확인해 주세요.'
+          : '※ 계약명 · 쿠폰이미지 등 쿠폰마다 달라지는 항목은 직접 확인해 주세요.');
+
+        showExcelSummary(lines.join('\n'), false);
+        jumpToCoupon(1);
+
+        // 이미지URL 열이 있으면 이어서 이미지를 내려받아 각 쿠폰에 넣는다. (결과는 같은 요약 박스에 갱신)
+        if (parsed.hasImageUrl) {
+          lines.push('이미지URL → 쿠폰 이미지 (URL에서 자동 다운로드)');
+          await downloadImagesFromUrls(parsed.rows, lines);
+        }
+      } catch (err) {
+        console.error(err);
+        showExcelSummary('엑셀을 읽는 중 오류가 발생했습니다: ' + err.message, true);
+      } finally {
+        input.value = ''; // 같은 파일을 다시 선택해도 동작하도록 초기화
+      }
+    }
+
+    // 엑셀 드래그 앤 드롭
+    (function setupExcelDropZone() {
+      const zone = document.getElementById('excel-drop-zone');
+      const input = document.getElementById('excel-file');
+      if (!zone || !input) return;
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        zone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.add('dragover');
+        }, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        zone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.remove('dragover');
+        }, false);
+      });
+
+      zone.addEventListener('drop', (e) => {
+        input.files = e.dataTransfer.files;
+        handleExcelSelect(input);
+      });
+    })();
+
+    // ===== 이미지 폴더 선택: 파일명 앞의 상품연동코드로 쿠폰 이미지 자동 매칭 =====
+    // 예) 00NB02RI00001_스모크 바비큐 버거 세트.jpg → 외부 쿠폰코드 00NB02RI00001
+
+    function resizeImageFile(file, targetW, targetH) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          const scale = Math.max(targetW / img.width, targetH / img.height);
+          const drawW = img.width * scale;
+          const drawH = img.height * scale;
+          ctx.drawImage(img, (targetW - drawW) / 2, (targetH - drawH) / 2, drawW, drawH);
+          canvas.toBlob(blob => {
+            URL.revokeObjectURL(url);
+            if (!blob) { reject(new Error('이미지 변환 실패')); return; }
+            const baseName = file.name.replace(/\.[^.]+$/, '') || 'coupon';
+            resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+          }, 'image/jpeg', 0.92);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('유효한 이미지 파일이 아닙니다.')); };
+        img.src = url;
+      });
+    }
+
+    function showImgFolderSummary(text, isError, boxId) {
+      const box = document.getElementById(boxId || 'img-folder-summary');
+      box.textContent = text;
+      box.classList.toggle('error', !!isError);
+      box.style.display = 'block';
+    }
+
+    // 텍스트 파일 읽기: UTF-8 우선, 한글 윈도우 메모장(CP949/EUC-KR) 저장본이면 자동으로 재해석
+    async function readTextFile(file) {
+      const buf = await file.arrayBuffer();
+      let text;
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+      } catch (e) {
+        text = new TextDecoder('euc-kr').decode(buf);
+      }
+      return text.replace(/^﻿/, '').replace(/\r\n?/g, '\n').trim();
+    }
+
+    // 비교용 키: 소문자 + 공백 제거
+    function normKey(s) {
+      return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, '');
+    }
+
+    // 파일 목록 → 키 맵. 전체 이름 / 첫 _ 앞(코드) / 첫 _ 뒤(상품명) 모두 키로 등록
+    function buildFileKeyMap(files) {
+      const map = new Map();
+      const dups = new Set();
+      files.forEach(f => {
+        const base = f.name.replace(/\.[^.]+$/, '').trim();
+        const keys = new Set([normKey(base)]);
+        const us = base.indexOf('_');
+        if (us > 0) {
+          keys.add(normKey(base.slice(0, us)));
+          keys.add(normKey(base.slice(us + 1)));
+        }
+        keys.forEach(k => {
+          if (!k) return;
+          if (map.has(k) && map.get(k) !== f) dups.add(k);
+          else map.set(k, f);
+        });
+      });
+      return { map, dups };
+    }
+
+    function handleImageFolder(input) { return handleFolder(input, 'img'); }
+    function handleNoteFolder(input) { return handleFolder(input, 'txt'); }
+
+    // mode: 'img' = 이미지 매칭, 'txt' = 유의사항 TXT 매칭 (각각 별도 폴더/요약)
+    async function handleFolder(input, mode) {
+      const boxId = mode === 'txt' ? 'txt-folder-summary' : 'img-folder-summary';
+      const all = Array.from(input.files || []);
+      try {
+        // 자연 정렬: 1, 2, … 9, 10, 11 (글자 순으로 10이 1보다 앞서지 않도록 숫자는 크기로 비교)
+        const byPath = (a, b) => (a.webkitRelativePath || a.name)
+          .localeCompare(b.webkitRelativePath || b.name, 'ko', { numeric: true, sensitivity: 'base' });
+        const imgs = mode === 'img' ? all.filter(f => /\.(jpe?g|png|gif|bmp|webp)$/i.test(f.name)).sort(byPath) : [];
+        const txts = mode === 'txt' ? all.filter(f => /\.txt$/i.test(f.name)).sort(byPath) : [];
+
+        if (imgs.length === 0 && txts.length === 0) {
+          showImgFolderSummary(
+            mode === 'txt' ? '선택한 폴더에서 TXT 파일을 찾지 못했습니다.' : '선택한 폴더에서 이미지 파일을 찾지 못했습니다.',
+            true, boxId);
+          return;
+        }
+
+        const blocks = getBlocks();
+        const lines = [];
+        let anyMatched = false;
+
+        // ---------- 1) 이미지: 외부 쿠폰코드로 매칭 ----------
+        if (imgs.length > 0) {
+          const { map, dups } = buildFileKeyMap(imgs);
+          const overwrite = document.getElementById('img-overwrite').checked;
+          const usedFiles = new Set();
+          const matched = [], noMatch = [], noCode = [], skipped = [], failed = [];
+
+          for (let i = 0; i < blocks.length; i++) {
+            const block = blocks[i];
+            const no = i + 1;
+            const codeEl = block.querySelector('[data-name="외부 쿠폰코드"]');
+            const code = codeEl ? normKey(codeEl.value) : '';
+            if (!code) { noCode.push(`#${no}`); continue; }
+
+            const file = map.get(code);
+            if (!file) { noMatch.push(`#${no}(${codeEl.value.trim()})`); continue; }
+
+            const fileInput = block.querySelector('.coupon-img-file');
+            if (!overwrite && fileInput.files.length > 0) { skipped.push(`#${no}`); continue; }
+
+            try {
+              const resized = await resizeImageFile(file, 500, 500);
+              const dt = new DataTransfer();
+              dt.items.add(resized);
+              fileInput.files = dt.files; refreshMissingMarks();
+              block.querySelector('.coupon-img-filename').innerText =
+                `선택된 파일: ${file.name} (폴더 매칭 · 500x500로 자동 축소됨)`;
+              usedFiles.add(file);
+              matched.push(no);
+            } catch (e) {
+              failed.push(`#${no}: ${file.name} (${e.message})`);
+            }
+          }
+
+          if (matched.length) anyMatched = true;
+          lines.push(`✅ 이미지 ${matched.length}건 매칭 (폴더 내 이미지 ${imgs.length}개 / 쿠폰 ${blocks.length}건)`);
+          if (noMatch.length) lines.push(`⚠️ 이미지를 찾지 못한 쿠폰: ${noMatch.join(', ')}`);
+          if (noCode.length) lines.push(`⚠️ 외부 쿠폰코드가 비어 있어 이미지 건너뜀: ${noCode.join(', ')}`);
+          if (skipped.length) lines.push(`이미 이미지가 있어 유지: ${skipped.join(', ')}`);
+          if (failed.length) lines.push('⚠️ 변환 실패: ' + failed.join(' / '));
+          if (dups.size) lines.push(`⚠️ 같은 코드의 이미지가 여러 개라 첫 번째 파일만 사용: ${Array.from(dups).join(', ')}`);
+          const unused = imgs.filter(f => !usedFiles.has(f)).length;
+          if (unused > 0) lines.push(`※ 쿠폰과 연결되지 않은 이미지 ${unused}개`);
+        }
+
+        // ---------- 2) TXT: 외부 쿠폰코드 또는 상품명(쿠폰명)으로 매칭 → 쿠폰혜택 및 유의사항 ----------
+        if (txts.length > 0) {
+          const { map, dups } = buildFileKeyMap(txts);
+          const overwrite = document.getElementById('txt-overwrite').checked;
+          const modeEl = document.querySelector('input[name="txt-mode"]:checked');
+          const orderMode = !!modeEl && modeEl.value === 'order';
+          const usedFiles = new Set();
+          const matched = [], skipped = [], empty = [], failed = [];
+          const unmatchedIdx = [];
+
+          const getVal = (block, key) => {
+            const el = block.querySelector(`[data-name="${key}"]`);
+            return el ? el.value.trim() : '';
+          };
+
+          // 파일 하나를 쿠폰에 넣는다. 성공하면 true
+          async function putNote(block, no, file, tag) {
+            const area = block.querySelector('[data-name="쿠폰혜택 및 유의사항"]');
+            if (!area) return false;
+            if (!overwrite && area.value.trim()) { skipped.push(`#${no}`); return false; }
+            try {
+              const text = await readTextFile(file);
+              if (!text) { empty.push(`#${no}: ${file.name}`); return false; }
+              setBlockField(block, '쿠폰혜택 및 유의사항', text);
+              usedFiles.add(file);
+              matched.push(tag ? `#${no} ← ${file.name}` : `#${no}`);
+              return true;
+            } catch (e) {
+              failed.push(`#${no}: ${file.name} (${e.message})`);
+              return false;
+            }
+          }
+
+          if (orderMode) {
+            // ----- 순서대로: 파일명 순 i번째 TXT → 쿠폰 #i -----
+            const n = Math.min(txts.length, blocks.length);
+            const preview = [];
+            for (let i = 0; i < n; i++) {
+              preview.push(`#${i + 1} ← ${txts[i].webkitRelativePath || txts[i].name}`);
+            }
+            const msg = `TXT를 파일명 순으로 쿠폰 순서대로 넣습니다. (TXT ${txts.length}개 / 쿠폰 ${blocks.length}건)\n\n` +
+              preview.slice(0, 40).join('\n') + (preview.length > 40 ? `\n… 외 ${preview.length - 40}건` : '') +
+              '\n\n이 대응이 맞으면 [확인]을 누르세요.';
+            if (!confirm(msg)) {
+              showImgFolderSummary('순서대로 입력을 취소했습니다.', true, boxId);
+              return;
+            }
+            for (let i = 0; i < n; i++) {
+              await putNote(blocks[i], i + 1, txts[i], 'order');
+            }
+            for (let i = n; i < blocks.length; i++) unmatchedIdx.push(i);
+          } else {
+            // ----- 쿠폰명 / 상품연동코드 매칭 -----
+            for (let i = 0; i < blocks.length; i++) {
+              const block = blocks[i];
+              const no = i + 1;
+              const code = getVal(block, '외부 쿠폰코드');
+              const couponName = getVal(block, '쿠폰명');
+              const brand = getVal(block, '브랜드');
+
+              // 쿠폰명에는 "브랜드 " 접두어가 붙어 있을 수 있어, 접두어를 뺀 상품명도 후보로 쓴다.
+              const candidates = [normKey(code), normKey(couponName)];
+              if (brand && couponName.startsWith(brand)) {
+                candidates.push(normKey(couponName.slice(brand.length)));
+              }
+
+              const file = candidates.filter(Boolean).map(k => map.get(k)).find(Boolean);
+              if (!file) { unmatchedIdx.push(i); continue; }
+              await putNote(block, no, file, '');
+            }
+          }
+
+          const stillNoMatch = unmatchedIdx.map(i => {
+            const block = blocks[i];
+            return orderMode ? `#${i + 1}` : `#${i + 1}(${getVal(block, '외부 쿠폰코드') || getVal(block, '쿠폰명') || '비어 있음'})`;
+          });
+
+          if (usedFiles.size) anyMatched = true;
+          lines.push(`✅ 유의사항(TXT) ${matched.length}건 입력 — ${orderMode ? '순서대로' : '쿠폰명/코드 매칭'}` +
+                     ` (폴더 내 TXT ${txts.length}개 / 쿠폰 ${blocks.length}건)`);
+          if (orderMode && matched.length) {
+            lines.push('⚠️ 파일명 순서대로 넣었습니다. 내용이 맞는지 확인하세요:');
+            matched.slice(0, 40).forEach(t => lines.push('   · ' + t));
+            if (matched.length > 40) lines.push(`   · … 외 ${matched.length - 40}건`);
+          }
+          if (stillNoMatch.length) lines.push(`⚠️ TXT를 넣지 못한 쿠폰${orderMode ? ' (TXT 부족)' : ''}: ${stillNoMatch.join(', ')}`);
+          if (skipped.length) lines.push(`이미 유의사항이 있어 유지: ${skipped.join(', ')}`);
+          if (empty.length) lines.push(`⚠️ 내용이 비어 있는 TXT: ${empty.join(' / ')}`);
+          if (failed.length) lines.push('⚠️ TXT 읽기 실패: ' + failed.join(' / '));
+          if (dups.size) lines.push(`⚠️ 같은 이름의 TXT가 여러 개라 첫 번째 파일만 사용: ${Array.from(dups).join(', ')}`);
+          const unused = txts.filter(f => !usedFiles.has(f)).length;
+          if (unused > 0) lines.push(`※ 쿠폰과 연결되지 않은 TXT ${unused}개`);
+        }
+
+        showImgFolderSummary(lines.join('\n'), !anyMatched, boxId);
+      } catch (err) {
+        console.error(err);
+        showImgFolderSummary('폴더를 처리하는 중 오류가 발생했습니다: ' + err.message, true, boxId);
+      } finally {
+        input.value = '';
+      }
+    }
+
+    // ===== 쿠폰 선택 + 옵션 일괄 변경 =====
+    // 일괄 변경 패널의 입력칸은 쿠폰 블록 밖에 있고 data-name 이 없으므로
+    // 엑셀 생성(getUserInputValues)이나 필수 항목 검사에 섞이지 않는다.
+    const BULK_FIELDS = [
+      { key: '계약명', type: 'text', hint: [
+        '※ 입력한 내용 뒤에 각 쿠폰의 쿠폰명이 자동으로 붙습니다. (쿠폰명은 입력하지 마세요)',
+        '예) 261118_e쿠폰_쿠프_커머스제휴팀_노브랜드버거_모바일금액권 2만원권',
+        '예) 261118_공동구매_쿠프_커머스제휴팀_이디야커피_씨앗호떡'
+      ] },
+      { key: '계약처', type: 'text' },
+      { key: '사용 시작일', type: 'date' },
+      { key: '사용 종료일', type: 'date' },
+      { key: '가맹점', type: 'text', allowEmpty: true, list: 'merchant-list',
+        hint: ['※ B2B 쿠폰은 B2B (0)으로 자동 입력됩니다. B2C 가맹점은 목록에서 선택하세요.'] },
+      { key: '고객에게 보여질 사용처', type: 'text', allowEmpty: true },
+      { key: '리스트 노출', type: 'radio', options: ['노출', '비노출'] },
+      { key: '서비스타입', type: 'radio', options: ['e쿠폰', '공동구매'] },
+      { key: '쿠폰유형', type: 'radio', options: ['교환형', '금액권'] },
+      { key: '쿠폰타입', type: 'radio', options: ['외부 연동형', '외부 연동형-직영업'] },
+      { key: '연동구분', type: 'radio', options: ['쿠프마케팅', '즐거운', '기프티콘'] },
+      { key: '상품구분', type: 'radio', options: ['일반상품', '배송상품', '번들상품'] },
+      { key: '쿠폰구분', type: 'radio', options: ['B2C', 'B2B'] },
+      { key: '마케팅프로그램', type: 'text', list: 'marketing-program-list', hint: ['B2B 쿠폰에만 적용됩니다.'] },
+      { key: '브랜드', type: 'text', allowEmpty: true, list: 'brand-list' },
+      { key: '쿠폰혜택 및 유의사항', type: 'textarea',
+        modes: ['뒤에 붙이기', '앞에 붙이기', '전체수정'],   // 기본: 엑셀에서 들어온 유의사항 뒤에 공통 문구를 이어 붙임
+        hint: ['※ 엑셀 유의사항은 그대로 두고 공통 문구만 붙일 때는 "뒤에 붙이기"를 쓰세요. (이미 같은 문구가 붙어 있으면 건너뜀)'] },
+      { key: '1인당 발급 수량', label: '1인당 발급수량', type: 'number' },
+      { key: '회원구분', type: 'radio', options: ['일반', '오키클럽', '신규회원'] }
+    ];
+
+    function getSelectedBlocks() {
+      return getBlocks().filter(b => {
+        const cb = b.querySelector('.block-select-cb');
+        return cb && cb.checked;
+      });
+    }
+
+    // 블록의 체크 상태를 칩/개수 표시에 반영한다.
+    function syncBulkUI() {
+      const chips = document.getElementById('bulk-chips');
+      const countEl = document.getElementById('bulk-count');
+      if (!chips || !countEl) return;
+
+      chips.innerHTML = '';
+      const blocks = getBlocks();
+      let selected = 0;
+
+      blocks.forEach((block, i) => {
+        const cb = block.querySelector('.block-select-cb');
+        const on = !!(cb && cb.checked);
+        if (on) selected++;
+
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'bulk-chip' + (on ? ' on' : '');
+        chip.textContent = `#${i + 1}`;
+        chip.onclick = () => {
+          if (cb) cb.checked = !cb.checked;
+          syncBulkUI();
+        };
+        chips.appendChild(chip);
+      });
+
+      countEl.textContent = `선택 ${selected} / ${blocks.length}`;
+    }
+
+    function setAllBlockSelection(mode) { // 'all' | 'none' | 'invert'
+      getBlocks().forEach(block => {
+        const cb = block.querySelector('.block-select-cb');
+        if (!cb) return;
+        if (mode === 'all') cb.checked = true;
+        else if (mode === 'none') cb.checked = false;
+        else cb.checked = !cb.checked;
+      });
+      syncBulkUI();
+    }
+
+    function showBulkMsg(text, isError) {
+      const box = document.getElementById('bulk-msg');
+      box.textContent = text;
+      box.classList.toggle('error', !!isError);
+      box.style.display = 'block';
+    }
+
+    function buildBulkPanel() {
+      const body = document.getElementById('bulk-fields');
+      if (!body) return;
+
+      BULK_FIELDS.forEach((f, idx) => {
+        const row = document.createElement('div');
+        row.className = 'bulk-row';
+        row.dataset.key = f.key;
+
+        const label = document.createElement('div');
+        label.className = 'bulk-label';
+        label.textContent = f.label || f.key;
+        row.appendChild(label);
+
+        const ctrl = document.createElement('div');
+        ctrl.className = 'bulk-ctrl';
+        if (f.type === 'radio') {
+          ctrl.classList.add('radios');
+          f.options.forEach(opt => {
+            const l = document.createElement('label');
+            const r = document.createElement('input');
+            r.type = 'radio';
+            r.name = `bulk-radio-${idx}`; // 쿠폰 블록 라디오(__bN)와 겹치지 않는 이름
+            r.value = opt;
+            l.appendChild(r);
+            l.appendChild(document.createTextNode(' ' + opt));
+            ctrl.appendChild(l);
+          });
+        } else {
+          const input = f.type === 'textarea' ? document.createElement('textarea') : document.createElement('input');
+          if (f.type === 'textarea') {
+            input.rows = 6;
+          } else {
+            input.type = f.type;
+          }
+          if (f.type === 'number') input.min = '0';
+          if (f.list) input.setAttribute('list', f.list);
+          if (f.modes) {
+            const modeBox = document.createElement('div');
+            modeBox.className = 'bulk-modes';
+            f.modes.forEach((m, mi) => {
+              const l = document.createElement('label');
+              const r = document.createElement('input');
+              r.type = 'radio';
+              r.className = 'bulk-mode-radio';
+              r.name = `bulk-mode-${idx}`;
+              r.value = m;
+              if (mi === 0) r.checked = true;
+              l.appendChild(r);
+              l.appendChild(document.createTextNode(' ' + m));
+              modeBox.appendChild(l);
+            });
+            ctrl.appendChild(modeBox);
+          }
+          if (f.hint) {
+            const hint = document.createElement('div');
+            hint.className = 'bulk-hint';
+            hint.innerHTML = f.hint.map(h => h.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('<br>');
+            ctrl.appendChild(hint);
+          }
+          ctrl.appendChild(input);
+        }
+        row.appendChild(ctrl);
+
+        const applyLabel = document.createElement('label');
+        applyLabel.className = 'bulk-apply';
+        const applyCb = document.createElement('input');
+        applyCb.type = 'checkbox';
+        applyCb.className = 'bulk-apply-cb';
+        applyLabel.appendChild(applyCb);
+        applyLabel.appendChild(document.createTextNode('변경'));
+        row.appendChild(applyLabel);
+
+        // 값을 건드리면 '변경'을 자동으로 체크한다. (체크 박스 자체의 변경은 제외)
+        const markActive = (e) => {
+          if (e && e.target && e.target.classList && e.target.classList.contains('bulk-mode-radio')) return;
+          if (e && e.target === applyCb) {
+            row.classList.toggle('active', applyCb.checked);
+            return;
+          }
+          applyCb.checked = true;
+          row.classList.add('active');
+        };
+        row.addEventListener('input', markActive);
+        row.addEventListener('change', markActive);
+
+        body.appendChild(row);
+      });
+    }
+
+    function readBulkValue(f, row) {
+      if (f.type === 'radio') {
+        const r = row.querySelector('input[type="radio"]:checked');
+        return r ? r.value : '';
+      }
+      return row.querySelector('.bulk-ctrl textarea, .bulk-ctrl input:not(.bulk-mode-radio)').value.trim();
+    }
+
+    function readBulkMode(row) {
+      const r = row.querySelector('.bulk-mode-radio:checked');
+      return r ? r.value : '';
+    }
+
+    // 기존 내용에 공통 문구를 붙인다. 이미 붙어 있으면 null (중복 방지)
+    function mergeNote(existing, text, mode) {
+      existing = (existing || '').trim();
+      if (mode === '전체수정' || existing === '') return text;
+      if (mode === '앞에 붙이기') return existing.startsWith(text) ? null : `${text}\n\n${existing}`;
+      return existing.endsWith(text) ? null : `${existing}\n\n${text}`;   // 뒤에 붙이기
+    }
+
+    // 쿠폰 한 개에 항목 하나를 적용한다.
+    function applyBulkValue(block, f, value, mode, ctx) {
+      ctx = ctx || {};
+      // 마케팅프로그램은 B2B 쿠폰에만 적용한다.
+      if (f.key === '마케팅프로그램' && !isB2B(block)) return false;
+
+      // B2B 쿠폰의 가맹점은 B2B (0) 으로 고정이라, 다른 가맹점 값은 적용하지 않는다.
+      if (f.key === '가맹점' && value !== '' && isB2B(block) && listKey(value) !== listKey(B2B_MERCHANT)) {
+        return 'b2b-fixed';
+      }
+
+      // 브랜드: 엑셀 업로드와 같이 어드민 목록의 이름으로 맞추고,
+      // (사용처를 따로 지정하지 않았다면) 고객에게 보여질 사용처도 같은 이름으로 입력한다.
+      if (f.key === '브랜드' && value !== '') {
+        const rb = resolveBrand(value);
+        setBlockField(block, '브랜드', rb.name);
+        if (!ctx.useSiteExplicit) {
+          const diffCb = block.querySelector('.diff-use-site-cb');
+          if (diffCb && !diffCb.checked) {
+            diffCb.checked = true;
+            toggleUseSiteRow(diffCb);
+          }
+          setBlockField(block, '고객에게 보여질 사용처', rb.name);
+        }
+        if (!rb.ok) return 'brand-unknown';
+        if (rb.fuzzy) ctx.fuzzy = { from: value, to: rb.name };
+        return;
+      }
+
+      if (f.type === 'radio') {
+        const target = Array.from(block.querySelectorAll('input[type="radio"]'))
+          .find(r => r.dataset.name === f.key && r.value === value);
+        if (target) {
+          target.checked = true;
+          target.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return;
+      }
+
+      // 쿠폰혜택 및 유의사항: 방식(뒤에 붙이기 / 앞에 붙이기 / 전체수정)에 따라 기존 내용과 합친다.
+      if (f.modes) {
+        const el = block.querySelector(`[data-name="${f.key}"]`);
+        const merged = mergeNote(el ? el.value : '', value, mode);
+        if (merged === null) return 'dup';
+        setBlockField(block, f.key, merged);
+        return;
+      }
+
+      // 계약명은 입력값이 앞부분이 되고, 각 쿠폰의 쿠폰명이 맨 뒤에 붙는다.
+      if (f.key === '계약명') {
+        applyContractName(block, value);
+        return;
+      }
+
+      // '고객에게 보여질 사용처'는 '계약처와 사용처가 동일하지 않음'이 체크된 쿠폰에만
+      // 엑셀로 저장되므로, 값을 넣을 때는 그 체크를 켜서 행이 보이게 한다.
+      if (f.key === '고객에게 보여질 사용처' && value !== '') {
+        const diffCb = block.querySelector('.diff-use-site-cb');
+        if (diffCb && !diffCb.checked) {
+          diffCb.checked = true;
+          toggleUseSiteRow(diffCb);
+        }
+      }
+      setBlockField(block, f.key, value);
+    }
+
+    function applyBulkChanges() {
+      const blocks = getSelectedBlocks();
+      if (blocks.length === 0) {
+        showBulkMsg('적용할 쿠폰을 먼저 선택해 주세요. (쿠폰 번호 버튼 또는 각 쿠폰의 "일괄 변경 선택")', true);
+        return;
+      }
+
+      const jobs = [];
+      const problems = [];
+      document.querySelectorAll('#bulk-fields .bulk-row').forEach((row, i) => {
+        if (!row.querySelector('.bulk-apply-cb').checked) return;
+        const f = BULK_FIELDS[i];
+        const value = readBulkValue(f, row);
+        const label = f.label || f.key;
+        if (value === '' && !f.allowEmpty) {
+          problems.push(`${label}: ${f.type === 'radio' ? '옵션을 선택' : '값을 입력'}해 주세요.`);
+        } else {
+          jobs.push({ f: f, value: value, label: label, mode: f.modes ? readBulkMode(row) : '' });
+        }
+      });
+
+      if (problems.length > 0) {
+        showBulkMsg('⚠️ 변경 항목을 확인해 주세요:\n- ' + problems.join('\n- '), true);
+        return;
+      }
+      if (jobs.length === 0) {
+        showBulkMsg('변경할 항목의 "변경"을 체크해 주세요. (값을 입력하거나 선택하면 자동으로 체크됩니다)', true);
+        return;
+      }
+
+      const mkSkipped = [];
+      const dupSkipped = [];
+      const b2bFixed = [];
+      const brandUnknown = [];
+      const ctx = {
+        // 같은 번에 '고객에게 보여질 사용처'도 직접 지정했으면 브랜드가 그 값을 덮어쓰지 않는다.
+        useSiteExplicit: jobs.some(j => j.f.key === '고객에게 보여질 사용처' && j.value !== '')
+      };
+      blocks.forEach(block => jobs.forEach(j => {
+        const res = applyBulkValue(block, j.f, j.value, j.mode, ctx);
+        if (res === false) mkSkipped.push(`#${block.dataset.index}`);
+        if (res === 'dup') dupSkipped.push(`#${block.dataset.index}`);
+        if (res === 'b2b-fixed') b2bFixed.push(`#${block.dataset.index}`);
+        if (res === 'brand-unknown') brandUnknown.push(`#${block.dataset.index}`);
+      }));
+
+      refreshMissingMarks();
+      const nums = blocks.map(b => `#${b.dataset.index}`).join(', ');
+      const lines = [`✅ 쿠폰 ${nums} (${blocks.length}건)에 ${jobs.length}개 항목을 적용했습니다.`];
+      jobs.forEach(j => {
+        let shown = j.value === '' ? '(비움)' : j.value;
+        if (j.f.type === 'textarea' && j.value !== '') {   // 긴 본문은 첫 줄만 보여 준다
+          const firstLine = j.value.split('\n')[0];
+          shown = firstLine + (j.value.includes('\n') || firstLine.length > 40 ? ' …' : '');
+        }
+        lines.push(`${j.label}${j.mode ? ` (${j.mode})` : ''} → ${shown}`);
+      });
+      if (jobs.some(j => j.f.key === '고객에게 보여질 사용처' && j.value !== '')) {
+        lines.push('※ 사용처를 넣은 쿠폰은 "계약처와 사용처가 동일하지 않음"이 자동으로 체크됩니다.');
+      }
+      if (jobs.some(j => j.f.key === '쿠폰구분' && j.value === 'B2B')) {
+        lines.push('※ B2B로 바꾼 쿠폰은 가맹점이 B2B (0)으로 자동 입력됩니다.');
+      }
+      if (jobs.some(j => j.f.key === '브랜드' && j.value !== '')) {
+        if (ctx.fuzzy) lines.push(`※ 브랜드 "${ctx.fuzzy.from}" → 어드민 이름 "${ctx.fuzzy.to}"(으)로 맞췄습니다.`);
+        if (!ctx.useSiteExplicit) lines.push('※ 브랜드를 넣은 쿠폰은 고객에게 보여질 사용처도 같은 이름으로 입력됩니다.');
+      }
+      if (jobs.some(j => j.f.key === '브랜드' && j.value === '')) {
+        lines.push(`⚠️ 브랜드를 비웠습니다. 어드민은 브랜드 선택이 필요합니다: ${blocks.map(b => '#' + b.dataset.index).join(', ')}`);
+        blocks.forEach(b => {
+          const el = b.querySelector('[data-name="브랜드"]');
+          if (el) { el.classList.add('missing-value'); el.title = '브랜드가 비어 있습니다.'; }
+        });
+      }
+      if (brandUnknown.length > 0) {
+        lines.push(`⚠️ 어드민 브랜드 목록에 없는 이름입니다. 어드민에 등록되기 전에는 자동 등록이 막힙니다: ${brandUnknown.join(', ')}`);
+      }
+      if (b2bFixed.length > 0) {
+        lines.push(`※ B2B 쿠폰은 가맹점이 B2B (0)으로 고정이라 건너뛰었습니다: ${b2bFixed.join(', ')}`);
+      }
+      jobs.filter(j => j.f.key === '가맹점' && j.value !== '' && !isKnownMerchant(j.value)).forEach(j => {
+        lines.push(`⚠️ 어드민 가맹점 목록에 없는 이름입니다: ${j.value}`);
+      });
+      if (dupSkipped.length > 0) {
+        lines.push(`※ 이미 같은 문구가 붙어 있어 건너뛴 쿠폰: ${dupSkipped.join(', ')}`);
+      }
+      if (mkSkipped.length > 0) {
+        lines.push(`※ B2B가 아닌 쿠폰은 마케팅프로그램을 건너뛰었습니다: ${mkSkipped.join(', ')}`);
+      }
+      showBulkMsg(lines.join('\n'), false);
+    }
+
+    (function setupBulkPanel() {
+      buildBulkPanel();
+
+      document.getElementById('bulk-select-all').addEventListener('click', () => setAllBlockSelection('all'));
+      document.getElementById('bulk-select-none').addEventListener('click', () => setAllBlockSelection('none'));
+      document.getElementById('bulk-select-invert').addEventListener('click', () => setAllBlockSelection('invert'));
+      document.getElementById('bulk-apply-btn').addEventListener('click', applyBulkChanges);
+
+      // 쿠폰 블록 안의 선택 체크박스 → 칩/개수 동기화
+      document.getElementById('coupon-blocks').addEventListener('change', (e) => {
+        if (e.target.classList && e.target.classList.contains('block-select-cb')) {
+          syncBulkUI();
+        }
+      });
+
+      syncBulkUI();
+    })();
+
+    // ===== 쿠폰구분 B2B 선택 시 '마케팅프로그램' 행 노출 =====
+    function isB2B(block) {
+      const r = block.querySelector('input[type="radio"][data-name="쿠폰구분"]:checked');
+      return !!r && r.value === 'B2B';
+    }
+
+    // 쿠폰구분이 B2B면 가맹점을 B2B (0) 으로 자동 입력, B2C로 돌리면 자동 입력했던 값만 비운다.
+    function syncMerchantForB2B(block) {
+      const el = block.querySelector('[data-name="가맹점"]');
+      if (!el) return;
+      if (isB2B(block)) {
+        if (el.value.trim() !== B2B_MERCHANT) {
+          block.dataset.prevMerchant = el.value.trim();    // 직접 골라 둔 가맹점은 기억해 둔다
+          setBlockField(block, '가맹점', B2B_MERCHANT);
+        }
+      } else if (el.value.trim() === B2B_MERCHANT) {
+        setBlockField(block, '가맹점', block.dataset.prevMerchant || '');   // B2C로 돌리면 이전 값 복원
+        delete block.dataset.prevMerchant;
+      }
+    }
+
+    function syncMarketingRow(block) {
+      const row = block.querySelector('.row-marketing-program');
+      if (!row) return;
+      const on = isB2B(block);
+      row.style.display = on ? 'table-row' : 'none';
+      if (!on) {
+        const inp = row.querySelector('input');
+        if (inp) inp.value = '';
+      }
+    }
+
+    document.getElementById('coupon-blocks').addEventListener('change', (e) => {
+      const t = e.target;
+      if (t && t.dataset && t.dataset.name === '쿠폰구분') {
+        const blk = t.closest('.coupon-block');
+        syncMarketingRow(blk);
+        syncMerchantForB2B(blk);
+      }
+    });
+    getBlocks().forEach(syncMarketingRow);
+
+    // 사용 시작일 기본값: 페이지를 연 날짜(오늘, PC 기준). 이미 값이 있으면 건드리지 않는다.
+    // 쿠폰을 추가(복제)하면 마지막 쿠폰의 값이 그대로 복사된다.
+    (function setDefaultStartDate() {
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      getBlocks().forEach(block => {
+        const el = block.querySelector('[data-name="사용 시작일"]');
+        if (el && !el.value) el.value = today;
+      });
+    })();
+
+    // 계약처와 사용처가 동일하지 않을 때만 '고객에게 보여질 사용처' 행 노출
+    function toggleUseSiteRow(cb) {
+      const block = cb.closest('.coupon-block');
+      block.querySelector('.row-use-site-name').style.display = cb.checked ? "table-row" : "none";
+    }
+
+    // 한 블록의 입력값을 수집한다. (blockIndex는 1부터)
+    function getUserInputValues(block, blockIndex) {
+      const values = {};
+      block.querySelectorAll('.form-table input[name], .form-table textarea[name]').forEach(input => {
+        const key = input.dataset.name || input.getAttribute('name');
+        // 라디오 버튼은 체크된 것만 수집
+        if (input.type === 'radio') {
+          if (input.checked) {
+            values[key] = input.value.trim();
+          }
+        } else {
+          values[key] = input.value.trim();
+        }
+      });
+
+      // 계약처와 사용처가 동일하지 않음
+      const diffSiteCb = block.querySelector('.diff-use-site-cb');
+      const isDiffSite = diffSiteCb ? diffSiteCb.checked : false;
+      values["계약처와 사용처가 동일하지 않음"] = isDiffSite ? "예" : "아니오";
+      if (!isDiffSite) {
+        values["고객에게 보여질 사용처"] = "";
+      }
+
+      // 마케팅프로그램은 B2B일 때만 사용
+      if (values["쿠폰구분"] !== "B2B") {
+        values["마케팅프로그램"] = "";
+      }
+
+      // 기간연장 불가 체크박스 수집 (체크 시 "Y", 미체크 시 "N")
+      const noExtensionCb = block.querySelector('.no-extension-cb');
+      values["기간연장 불가"] = noExtensionCb && noExtensionCb.checked ? "Y" : "N";
+
+      // 사용 시작일 / 사용 종료일: YYYY-MM-DD -> YYYYMMDD
+      if (values["사용 시작일"]) {
+        values["사용 시작일"] = values["사용 시작일"].replace(/-/g, '');
+      }
+      if (values["사용 종료일"]) {
+        values["사용 종료일"] = values["사용 종료일"].replace(/-/g, '');
+      }
+
+      // 쿠폰이미지: 실제 업로드 파일명과 무관하게 블록별 고정 파일명으로 저장
+      const couponImgInput = block.querySelector('.coupon-img-file');
+      values["쿠폰이미지"] = (couponImgInput && couponImgInput.files.length > 0)
+        ? `coupon_${blockIndex}.jpg`
+        : "";
+
+      return values;
+    }
+
+    // 전체 블록 필수 입력 필드 검사 (발급수량 3종 외에는 모두 있어야 어드민 등록이 된다)
+    function validateRequiredFields() {
+      document.querySelectorAll('.coupon-block .missing-value').forEach(el => el.classList.remove('missing-value'));
+      const { byLabel, all } = markMissingFields(null, true);
+      if (all.length === 0) return true;
+
+      const lines = [];
+      byLabel.forEach((nos, label) => lines.push(`- ${label}: ${fmtNums(nos)} (${nos.length}건)`));
+      alert('비어 있는 필수 항목이 있어 ZIP을 만들 수 없습니다.\n(발급수량 항목을 뺀 나머지는 모두 입력해야 어드민 등록이 됩니다)\n\n' + lines.join('\n'));
+
+      // 첫 번째 빈 칸으로 이동
+      const first = all.find(m => m.el);
+      if (first) {
+        first.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (typeof first.el.focus === 'function' && first.el.tagName !== 'DIV') first.el.focus({ preventScroll: true });
+      }
+      return false;
+    }
+
+    // 최종 엑셀 데이터 생성
+    function buildExcelRows() {
+      const blocks = getBlocks();
+      const allValues = blocks.map((block, i) => getUserInputValues(block, i + 1));
+
+      return COUPON_TEMPLATE.map(([key, fixedValue, note]) => {
+        const row = { "구분": key };
+        allValues.forEach((userValues, i) => {
+          const colName = `입력값${i + 1}`;
+          row[colName] = fixedValue !== null
+            ? fixedValue
+            : (userValues[key] !== undefined ? userValues[key] : '');
+        });
+        row["참고값"] = note || '';
+        return row;
+      });
+    }
+
+    // 어드민 목록에 없는 브랜드 / 가맹점이 있으면 ZIP 만들기 전에 알려 준다.
+    function confirmAdminLists() {
+      const badBrand = [], badMerchant = [], noMerchant = [];
+      getBlocks().forEach((block, i) => {
+        const val = (k) => { const el = block.querySelector(`[data-name="${k}"]`); return el ? el.value.trim() : ''; };
+        const no = i + 1;
+        if (val('브랜드') && !BRAND_KEYS.has(listKey(val('브랜드')))) badBrand.push(`#${no}(${val('브랜드')})`);
+        if (val('가맹점') && !isKnownMerchant(val('가맹점'))) badMerchant.push(`#${no}(${val('가맹점')})`);
+        if (!val('가맹점')) noMerchant.push(`#${no}`);
+      });
+      if (!badBrand.length && !badMerchant.length) return true;
+
+      let msg = '어드민 등록에 문제가 될 수 있는 값이 있습니다. 이대로 자동 등록하면 해당 쿠폰이 실패할 수 있습니다.\n';
+      if (badBrand.length) msg += `\n[브랜드가 목록에 없음] ${badBrand.join(', ')}`;
+      if (badMerchant.length) msg += `\n[가맹점이 목록에 없음] ${badMerchant.join(', ')}`;
+      msg += '\n\n그래도 ZIP 파일을 만들까요?';
+      return confirm(msg);
+    }
+
+    async function generateZipFile() {
+      if (!validateRequiredFields()) return;
+      if (!confirmAdminLists()) return;
+
+      const zip = new JSZip();
+      const blocks = getBlocks();
+
+      // 1. 엑셀 파일 생성 및 추가
+      const rows = buildExcelRows();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+
+      const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      zip.file("Auto_COUPON.xlsx", excelBuffer);
+
+      // 2. 쿠폰 이미지 추가
+      blocks.forEach((block, i) => {
+        const couponImgInput = block.querySelector('.coupon-img-file');
+        if (couponImgInput && couponImgInput.files.length > 0) {
+          zip.file(`coupon_${i + 1}.jpg`, couponImgInput.files[0]);
+        }
+      });
+
+      // 3. Zip 생성 후 다운로드
+      const firstNameInput = blocks[0].querySelector('.form-table [data-name="쿠폰명"]');
+      const couponName = firstNameInput ? firstNameInput.value.trim() : '';
+      let safeName = couponName.replace(/[\\/:*?"<>|]/g, '_') || 'COUPON_자동_등록';
+      if (blocks.length > 1) {
+        safeName += `_외${blocks.length - 1}건`;
+      }
+
+      const content = await zip.generateAsync({ type: "blob" });
+      await saveZipFile(content, `${safeName}.zip`);
+    }
+
+    async function saveZipFile(blob, suggestedName) {
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: suggestedName,
+            types: [{
+              description: 'ZIP 파일',
+              accept: { 'application/zip': ['.zip'] }
+            }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          alert(suggestedName + " 파일이 성공적으로 저장되었습니다.");
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            console.error(err);
+            alert('저장 중 오류가 발생하여 기본 다운로드로 진행합니다.');
+            saveAs(blob, suggestedName);
+          }
+        }
+      } else {
+        saveAs(blob, suggestedName);
+        alert("이 브라우저는 저장 위치 선택을 지원하지 않아 다운로드 폴더에 저장되었습니다.\n(Chrome 또는 Edge 브라우저 사용을 권장합니다.)");
+      }
+    }
+
+    async function autoRegister() {
+      try {
+        const response = await fetch('http://127.0.0.1:5000/run-bat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project: 'gifti_coupon' })
+        });
+        const result = await response.json();
+
+        if (response.ok) {
+          alert('🚀 run_COUPON.bat 실행 중 입니다.!');
+        } else {
+          alert('오류 발생: ' + result.message);
+        }
+      } catch (error) {
+        alert('운영자 전용 버튼 입니다.\n등록은 담당 운영자에게 지라로 요청하세요');
+      }
+    }
+  </script>
+
+</body>
+</html>
