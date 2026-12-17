@@ -2852,6 +2852,30 @@
 
         body.appendChild(row);
       });
+
+      // 쿠폰 블록과 같이, 쿠폰구분을 B2C로 고르면 마케팅프로그램 항목은 보이지 않는다.
+      body.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t && t.type === 'radio' && t.closest('.bulk-row') && t.closest('.bulk-row').dataset.key === '쿠폰구분') {
+          syncBulkMarketingRow();
+        }
+      });
+      syncBulkMarketingRow();
+    }
+
+    function syncBulkMarketingRow() {
+      const body = document.getElementById('bulk-fields');
+      if (!body) return;
+      const kind = body.querySelector('.bulk-row[data-key="쿠폰구분"] input[type="radio"]:checked');
+      const mk = body.querySelector('.bulk-row[data-key="마케팅프로그램"]');
+      if (!mk) return;
+      const hide = !!kind && kind.value === 'B2C';
+      mk.style.display = hide ? 'none' : '';
+      if (hide) {
+        const cb = mk.querySelector('.bulk-apply-cb');
+        if (cb) cb.checked = false;     // 숨긴 항목은 적용 대상에서 뺀다
+        mk.classList.remove('active');
+      }
     }
 
     function readBulkValue(f, row) {
