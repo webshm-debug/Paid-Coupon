@@ -511,6 +511,58 @@
       font-family: inherit;
     }
 
+    /* 직접 만든 드롭다운 (브라우저 기본 목록 대신) */
+    input[data-list] {
+      padding-right: 34px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 12px 8px;
+    }
+
+    .combo-panel {
+      position: fixed;
+      z-index: 100000;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      box-sizing: border-box;
+      padding: 4px;
+      background: #1b1637;
+      border: 1px solid #ffa600;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    .combo-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #ffffff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .combo-item:hover,
+    .combo-item.active { background: #4b3f8f; }
+
+    .combo-desc {
+      flex-shrink: 0;
+      color: #b9b2e0;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .combo-desc.unused { color: #ff8a8a; }
+
+    .combo-empty {
+      padding: 10px;
+      color: #b9b2e0;
+      font-size: 13px;
+    }
+
     /* 어드민 목록에 없는 브랜드 / 가맹점 표시 */
     input.not-in-list,
     input.missing-value,
@@ -1154,7 +1206,7 @@
           </tr>
           <tr>
             <td class="required">가맹점</td>
-            <td><input type="text" name="가맹점" list="merchant-list" autocomplete="off" placeholder="목록에서 선택 (B2B는 자동 입력)" required></td>
+            <td><input type="text" name="가맹점" data-list="merchant-list" autocomplete="off" placeholder="목록에서 선택 (B2B는 자동 입력)" required></td>
           </tr>
           <tr class="checkbox-row">
             <td colspan="2">
@@ -1238,11 +1290,11 @@
           </tr>
           <tr class="row-marketing-program" style="display:none;">
             <td class="required">마케팅프로그램<br><span class="mk-note">(B2B 선택 시)</span></td>
-            <td><input type="text" name="마케팅프로그램" list="marketing-program-list" placeholder="선택하세요" autocomplete="off" required></td>
+            <td><input type="text" name="마케팅프로그램" data-list="marketing-program-list" placeholder="선택하세요" autocomplete="off" required></td>
           </tr>
           <tr>
             <td class="required">브랜드</td>
-            <td><input type="text" name="브랜드" list="brand-list" autocomplete="off" placeholder="어드민 브랜드 목록에서 선택" required></td>
+            <td><input type="text" name="브랜드" data-list="brand-list" autocomplete="off" placeholder="어드민 브랜드 목록에서 선택" required></td>
           </tr>
           <tr>
             <td class="required">외부 쿠폰코드</td>
@@ -1347,6 +1399,128 @@
         o.label = m[1];
         ml.appendChild(o);
       });
+    })();
+
+    // ===== 드롭다운: 브라우저 기본 datalist 대신 직접 만든 목록 =====
+    // 칸을 누르면 항상 전체 목록이 열리고, 글자를 치면 걸러진다. ↑↓ Enter Esc 사용 가능.
+    (function initComboBox() {
+      const panel = document.createElement('div');
+      panel.className = 'combo-panel';
+      panel.style.display = 'none';
+      document.body.appendChild(panel);
+
+      let cur = null, shown = [], active = -1, typing = false, selecting = false;
+
+      const isCombo = (t) => !!(t && t.matches && t.matches('input[data-list]'));
+      const sourceOf = (input) => {
+        const dl = document.getElementById(input.dataset.list);
+        return dl ? Array.from(dl.options).map(o => ({ value: o.value, desc: o.label || '' })) : [];
+      };
+
+      function place() {
+        if (!cur || !cur.isConnected) { close(); return; }
+        const r = cur.getBoundingClientRect();
+        const below = window.innerHeight - r.bottom - 8;
+        const above = r.top - 8;
+        const openUp = below < 200 && above > below;
+        panel.style.maxHeight = Math.max(120, Math.min(320, openUp ? above : below)) + 'px';
+        panel.style.width = r.width + 'px';
+        panel.style.left = r.left + 'px';
+        if (openUp) { panel.style.top = ''; panel.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+        else { panel.style.bottom = ''; panel.style.top = (r.bottom + 4) + 'px'; }
+      }
+
+      function setActive(i, scroll) {
+        const kids = panel.querySelectorAll('.combo-item');
+        kids.forEach((k, j) => k.classList.toggle('active', j === i));
+        active = i;
+        if (scroll && kids[i]) kids[i].scrollIntoView({ block: 'nearest' });
+      }
+
+      function render() {
+        const all = sourceOf(cur);
+        const q = typing ? listKey(cur.value) : '';
+        shown = q ? all.filter(o => listKey(o.value).includes(q) || listKey(o.desc).includes(q)) : all;
+        panel.textContent = '';
+        if (shown.length === 0) {
+          const none = document.createElement('div');
+          none.className = 'combo-empty';
+          none.textContent = '일치하는 항목이 없습니다 (어드민 목록에서 선택해 주세요)';
+          panel.appendChild(none);
+          active = -1;
+          return;
+        }
+        shown.forEach((o, i) => {
+          const row = document.createElement('div');
+          row.className = 'combo-item';
+          row.dataset.idx = String(i);
+          const v = document.createElement('span');
+          v.textContent = o.value;
+          row.appendChild(v);
+          if (o.desc) {
+            const d = document.createElement('span');
+            d.className = 'combo-desc' + (o.desc === '사용안함' ? ' unused' : '');
+            d.textContent = o.desc;
+            row.appendChild(d);
+          }
+          panel.appendChild(row);
+        });
+        const k = listKey(cur.value);
+        let idx = k ? shown.findIndex(o => listKey(o.value) === k) : -1;
+        if (idx < 0 && typing) idx = 0;
+        setActive(idx, true);
+      }
+
+      function open(input, isTyping) {
+        cur = input;
+        typing = !!isTyping;
+        panel.style.display = 'block';
+        render();
+        place();
+      }
+
+      function close() {
+        panel.style.display = 'none';
+        cur = null;
+      }
+
+      function choose(i) {
+        const o = shown[i];
+        if (!o || !cur) return;
+        const el = cur;
+        selecting = true;
+        el.value = o.value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        selecting = false;
+        close();
+      }
+
+      document.addEventListener('focusin', (e) => { if (isCombo(e.target)) open(e.target, false); });
+      document.addEventListener('click', (e) => { if (isCombo(e.target) && cur !== e.target) open(e.target, false); });
+      document.addEventListener('input', (e) => { if (!selecting && isCombo(e.target)) open(e.target, true); });
+      document.addEventListener('focusout', (e) => {
+        if (!isCombo(e.target)) return;
+        setTimeout(() => { if (cur === e.target && document.activeElement !== e.target) close(); }, 0);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!isCombo(e.target)) return;
+        if (!cur) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(e.target, false); }
+          return;
+        }
+        if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(shown.length - 1, active + 1), true); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(0, active - 1), true); }
+        else if (e.key === 'Enter') { if (active >= 0) { e.preventDefault(); choose(active); } }
+        else if (e.key === 'Escape' || e.key === 'Tab') { close(); }
+      });
+      panel.addEventListener('mousedown', (e) => {
+        e.preventDefault();   // 입력칸의 포커스를 유지
+        const it = e.target.closest('.combo-item');
+        if (it) choose(Number(it.dataset.idx));
+      });
+      window.addEventListener('scroll', place, true);
+      window.addEventListener('resize', place);
     })();
 
     // 엑셀 브랜드명 → 어드민 목록의 정확한 이름. { name, ok, fuzzy }
@@ -2633,7 +2807,7 @@
             input.type = f.type;
           }
           if (f.type === 'number') input.min = '0';
-          if (f.list) input.setAttribute('list', f.list);
+          if (f.list) input.setAttribute('data-list', f.list);
           if (f.modes) {
             const modeBox = document.createElement('div');
             modeBox.className = 'bulk-modes';
