@@ -2682,6 +2682,7 @@
     // ===== 쿠폰 선택 + 옵션 일괄 변경 =====
     // 일괄 변경 패널의 입력칸은 쿠폰 블록 밖에 있고 data-name 이 없으므로
     // 엑셀 생성(getUserInputValues)이나 필수 항목 검사에 섞이지 않는다.
+    // 일괄 적용 항목: 쿠폰 입력 폼과 같은 순서/같은 항목으로 맞춘다. (쿠폰마다 다른 쿠폰명·코드·가격·이미지는 제외)
     const BULK_FIELDS = [
       { key: '계약명', type: 'text', hint: [
         '※ 입력한 내용 뒤에 각 쿠폰의 쿠폰명이 자동으로 붙습니다. (쿠폰명은 입력하지 마세요)',
@@ -2694,6 +2695,9 @@
       { key: '가맹점', type: 'text', allowEmpty: true, list: 'merchant-list',
         hint: ['※ B2B 쿠폰은 B2B (0)으로 자동 입력됩니다. B2C 가맹점은 목록에서 선택하세요.'] },
       { key: '고객에게 보여질 사용처', type: 'text', allowEmpty: true },
+      { key: '쿠폰혜택 및 유의사항', type: 'textarea',
+        modes: ['뒤에 붙이기', '앞에 붙이기', '전체수정'],   // 기본: 엑셀에서 들어온 유의사항 뒤에 공통 문구를 이어 붙임
+        hint: ['※ 엑셀 유의사항은 그대로 두고 공통 문구만 붙일 때는 "뒤에 붙이기"를 쓰세요. (이미 같은 문구가 붙어 있으면 건너뜀)'] },
       { key: '리스트 노출', type: 'radio', options: ['노출', '비노출'] },
       { key: '서비스타입', type: 'radio', options: ['e쿠폰', '공동구매'] },
       { key: '쿠폰유형', type: 'radio', options: ['교환형', '금액권'] },
@@ -2703,11 +2707,13 @@
       { key: '쿠폰구분', type: 'radio', options: ['B2C', 'B2B'] },
       { key: '마케팅프로그램', type: 'text', list: 'marketing-program-list', hint: ['B2B 쿠폰에만 적용됩니다.'] },
       { key: '브랜드', type: 'text', allowEmpty: true, list: 'brand-list' },
-      { key: '쿠폰혜택 및 유의사항', type: 'textarea',
-        modes: ['뒤에 붙이기', '앞에 붙이기', '전체수정'],   // 기본: 엑셀에서 들어온 유의사항 뒤에 공통 문구를 이어 붙임
-        hint: ['※ 엑셀 유의사항은 그대로 두고 공통 문구만 붙일 때는 "뒤에 붙이기"를 쓰세요. (이미 같은 문구가 붙어 있으면 건너뜀)'] },
-      { key: '1인당 발급 수량', label: '1인당 발급수량', type: 'number' },
-      { key: '회원구분', type: 'radio', options: ['일반', '오키클럽', '신규회원'] }
+      { key: '총 발급수량', type: 'number', hint: ['※ 제한이 없으면 0'] },
+      { key: '일 발급수량', type: 'number', hint: ['※ 제한이 없으면 0'] },
+      { key: '유효기간', label: '유효기간(일)', type: 'number' },
+      { key: '기간연장 불가', type: 'radio', options: ['체크', '해제'] },
+      { key: '1인당 발급 수량', label: '1인당 발급수량', type: 'number', hint: ['※ 제한이 없으면 0'] },
+      { key: '회원구분', type: 'radio', options: ['일반', '오키클럽', '신규회원'] },
+      { key: '노출우선순위', type: 'number' }
     ];
 
     function getSelectedBlocks() {
@@ -2925,6 +2931,13 @@
         }
         if (!rb.ok) return 'brand-unknown';
         if (rb.fuzzy) ctx.fuzzy = { from: value, to: rb.name };
+        return;
+      }
+
+      // 기간연장 불가: 유효기간 옆 체크박스
+      if (f.key === '기간연장 불가') {
+        const cb = block.querySelector('.no-extension-cb');
+        if (cb) cb.checked = (value === '체크');
         return;
       }
 
