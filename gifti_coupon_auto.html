@@ -1076,31 +1076,38 @@
       <div class="img-folder-box">
         <input type="file" id="all-folder-input" webkitdirectory multiple style="display:none;" onchange="handleAllFolder(this)">
         <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('all-folder-input').click();">📁 폴더 한 번에 선택 (이미지 + 유의사항)</button>
-        <div class="upload-hint">* 이미지와 TXT가 한 폴더에 같이 있을 때 쓰세요. <b>이미지는 상품명</b>, <b>유의사항은 브랜드명</b>으로 매칭합니다. (덮어쓰기 · 순서대로 입력 설정은 아래 두 항목의 설정을 따릅니다)<br>
-          * 엑셀을 먼저 올려 쿠폰명 · 브랜드가 입력된 상태에서 선택하세요.</div>
+        <div class="upload-hint">* 이미지와 TXT가 한 폴더에 같이 있을 때 쓰세요. 이미지 · 유의사항 모두 파일명에 아래 중 하나가 들어 있으면 그 쿠폰에 넣습니다.<br>
+          <b>① 난수</b>(외부 쿠폰코드) → <b>② 쿠폰명 / 상품명</b> → <b>③ 쿠폰 순번</b>(파일명 번호 = 쿠폰 #번호) → <b>④ 브랜드명</b> (앞의 것으로 찾은 파일은 뒤 단계에서 제외)<br>
+          * 덮어쓰기 · 순서대로 입력 설정은 아래 두 항목의 설정을 따릅니다. 엑셀을 먼저 올려 쿠폰명 · 브랜드가 입력된 상태에서 선택하세요.</div>
         <div id="all-folder-summary" class="excel-summary" style="display:none;"></div>
       </div>
 
       <div class="img-folder-box">
         <input type="file" id="img-folder-input" webkitdirectory multiple style="display:none;" onchange="handleImageFolder(this)">
-        <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('img-folder-input').click();">🖼️ 이미지 폴더 선택 (상품명으로 자동 매칭)</button>
+        <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('img-folder-input').click();">🖼️ 이미지 폴더 선택 (자동 매칭)</button>
         <label class="excel-option img-folder-opt"><input type="checkbox" id="img-overwrite" checked> 이미 들어 있는 이미지도 덮어쓰기</label>
-        <div class="upload-hint">* 파일명이 <b>상품명(쿠폰명)</b>과 같으면 매칭합니다. 앞의 순번은 무시해요. 예) <b>183. 아메리카노 R.jpg</b> → 상품명 "아메리카노 R" (하위 폴더 포함, 대소문자 · 띄어쓰기 무시)<br>
-          * 파일명에 상품연동코드가 들어 있는 <b>코드_상품명.jpg</b> 형태도 인식합니다. 코드가 있으면 코드를 먼저 비교합니다.<br>
+        <div class="upload-hint">* 파일명에 아래 중 하나가 있으면 그 쿠폰에 넣습니다. (위에서부터 먼저 비교 · 하위 폴더 포함 · 대소문자/띄어쓰기 무시)<br>
+          ① <b>난수</b>(외부 쿠폰코드) 예) <b>0000127943_아메리카노 R.jpg</b><br>
+          ② <b>쿠폰명 / 상품명</b> 예) <b>183. 아메리카노 R.jpg</b> · <b>아메리카노 R.jpg</b> (앞의 번호는 무시, 이름 일부만 같아도 인정)<br>
+          ③ <b>쿠폰 순번</b> (파일명 번호 = 쿠폰 #번호) 예) <b>1.jpg</b> · <b>02_메인.jpg</b> · <b>쿠폰3.jpg</b><br>
+          ④ <b>브랜드명</b> (브랜드만 적힌 공통 이미지) 예) <b>투썸플레이스.jpg</b> · 이름에 '상세'가 들어간 파일은 제외<br>
           * 엑셀을 먼저 올려 쿠폰명이 입력된 상태에서 선택하세요.</div>
         <div id="img-folder-summary" class="excel-summary" style="display:none;"></div>
       </div>
 
       <div class="img-folder-box">
         <input type="file" id="txt-folder-input" webkitdirectory multiple style="display:none;" onchange="handleNoteFolder(this)">
-        <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('txt-folder-input').click();">📝 유의사항(TXT) 폴더 선택 (브랜드명으로 자동 매칭)</button>
+        <button type="button" class="bulk-mini-btn img-folder-btn" onclick="document.getElementById('txt-folder-input').click();">📝 유의사항(TXT) 폴더 선택 (자동 매칭)</button>
         <label class="excel-option img-folder-opt"><input type="checkbox" id="txt-overwrite" checked> 이미 입력된 쿠폰혜택 및 유의사항도 덮어쓰기</label>
         <div class="txt-mode-row">
-          <label class="excel-option"><input type="radio" name="txt-mode" value="match" checked> 브랜드명 / 상품명 / 코드로 매칭 (기본)</label>
+          <label class="excel-option"><input type="radio" name="txt-mode" value="match" checked> 난수 · 이름 · 순번 · 브랜드로 매칭 (기본)</label>
           <label class="excel-option"><input type="radio" name="txt-mode" value="order"> 순서대로 입력 (파일명 순 → 쿠폰 #1부터)</label>
         </div>
-        <div class="upload-hint">* <b>.txt</b> 파일명이 <b>브랜드명</b>으로 시작하면 그 브랜드 쿠폰 전체에 내용을 넣습니다. 예) <b>투썸플레이스_유의사항.txt</b> → 투썸플레이스 · <b>맘스터치_싸이버거유의사항.txt</b> → 맘스터치 (하위 폴더 포함, 대소문자 · 띄어쓰기 무시)<br>
-          * 같은 브랜드 TXT가 여러 개면 상품명이 더 비슷한 파일을 고릅니다. 파일명이 상품명(<b>상품명.txt</b>)이나 코드(<b>코드.txt</b>)면 브랜드보다 우선합니다.<br>
+        <div class="upload-hint">* <b>.txt</b> 파일명에 아래 중 하나가 있으면 그 쿠폰에 넣습니다. (위에서부터 먼저 비교 · 하위 폴더 포함 · 대소문자/띄어쓰기 무시)<br>
+          ① <b>난수</b>(외부 쿠폰코드) 예) <b>0000127955.txt</b> · ② <b>쿠폰명 / 상품명</b> 예) <b>싸이버거 세트.txt</b><br>
+          ③ <b>쿠폰 순번</b> (파일명 번호 = 쿠폰 #번호) 예) <b>1.txt</b> · <b>02_유의사항.txt</b> · <b>쿠폰3.txt</b><br>
+          ④ <b>브랜드명</b> → 그 브랜드 쿠폰 전체 예) <b>투썸플레이스_유의사항.txt</b> · <b>맘스터치_싸이버거유의사항.txt</b><br>
+          * 같은 브랜드 TXT가 여러 개면 상품명이 더 비슷한 파일을 고르고, 애매하면 건너뛰고 알려 줍니다.<br>
           * <b>순서대로 입력</b>을 고르면 이름과 상관없이 TXT를 파일명 순으로 쿠폰 #1, #2, … 에 넣습니다. 실행 전에 대응표를 확인창으로 보여 줍니다.<br>
           * 엑셀을 먼저 올려 브랜드 · 쿠폰명이 입력된 상태에서 선택하세요.</div>
         <div id="txt-folder-summary" class="excel-summary" style="display:none;"></div>
@@ -2504,6 +2511,7 @@
     })();
 
     // ===== 폴더 선택: 이미지는 상품명, 유의사항(TXT)은 브랜드명으로 자동 매칭 =====
+    // 매칭 키: 난수(외부 쿠폰코드) · 상품명/쿠폰명 · 쿠폰 순번(#번호) · 브랜드명  (이미지·유의사항 공통)
     // 예) 183. 아메리카노 R.jpg → 상품명 "아메리카노 R" / 투썸플레이스_유의사항.txt → 브랜드 "투썸플레이스"
     //     (00NB02RI00001_스모크 바비큐 버거 세트.jpg 처럼 코드가 들어 있으면 코드로도 매칭)
 
@@ -2590,11 +2598,24 @@
       return best;
     }
 
+    // 파일명 속 "쿠폰 순번" 후보: 맨 앞 번호(183. / 01_ / 5) · #3 · 쿠폰3 · No.3
+    // (5천원권 · 1000원 · 93일처럼 숫자 뒤에 글자가 바로 붙은 것은 순번이 아니다)
+    function fileSeqNumbers(base) {
+      const out = new Set();
+      const lead = base.match(/^\s*(?:쿠폰|no\.?|#)?\s*\(?0*(\d{1,4})(?=[\s.\-_)\]#]|$)/i);
+      if (lead) out.add(parseInt(lead[1], 10));
+      const re = /(?:쿠폰|no\.?|#)\s*0*(\d{1,4})(?!\d)/gi;
+      let m;
+      while ((m = re.exec(base)) !== null) out.add(parseInt(m[1], 10));
+      return Array.from(out);
+    }
+
     // 폴더 안 파일 목록 → 매칭용 색인
-    //  byCode : 파일명 속 코드(상품연동코드 등)로 찾기   byName : 파일명(순번 뗀 이름 / _ 앞 / _ 뒤)으로 찾기
+    //  byCode : 파일명 속 코드(난수 = 상품연동코드 등)   byName : 파일명(순번 뗀 이름 / _ 앞 / _ 뒤)   bySeq : 파일명 속 쿠폰 순번
     function buildFileIndex(files) {
       const byCode = new Map();
       const byName = new Map();
+      const bySeq = new Map();
       const put = (map, key, f) => {
         if (!key) return;
         const arr = map.get(key);
@@ -2621,6 +2642,9 @@
         // 이름 후보
         [base, noSeq, head, headNoSeq, tail, tailNoSeq].forEach(x => put(byName, looseKey(x), f));
 
+        // 쿠폰 순번 후보
+        fileSeqNumbers(base).forEach(n => put(bySeq, n, f));
+
         return {
           file: f,
           baseKey: looseKey(noSeq),
@@ -2630,7 +2654,7 @@
           partKeys: Array.from(new Set([looseKey(noSeq), looseKey(tailNoSeq)].filter(Boolean)))
         };
       });
-      return { byCode, byName, infos };
+      return { byCode, byName, bySeq, infos };
     }
 
     // 파일명이 브랜드명을 (조각 단위로) 포함하는가. 예) 투썸플레이스_유의사항 / 스마일기프트 유의사항
@@ -2646,25 +2670,27 @@
       return false;
     }
 
-    // 쿠폰 블록에서 매칭용 정보를 읽는다.
-    function couponMatchInfo(block) {
+    // 쿠폰 블록에서 매칭용 정보를 읽는다. no = 화면의 쿠폰 번호(#1, #2 …)
+    function couponMatchInfo(block, no) {
       const val = k => { const el = block.querySelector(`[data-name="${k}"]`); return el ? el.value.trim() : ''; };
       const code = val('외부 쿠폰코드'), name = val('쿠폰명'), brand = val('브랜드');
       const nameKey = looseKey(name), brandKey = looseKey(brand);
       // 쿠폰명 앞에 "브랜드 "가 붙어 있으면 그걸 뗀 것이 상품명
       const prodKey = (brandKey && nameKey.startsWith(brandKey) && nameKey.length > brandKey.length)
         ? nameKey.slice(brandKey.length) : nameKey;
-      return { code, name, brand, brandKey, prodKey, nameKeys: Array.from(new Set([prodKey, nameKey].filter(Boolean))) };
+      return { no: no || 0, code, name, brand, brandKey, prodKey, nameKeys: Array.from(new Set([prodKey, nameKey].filter(Boolean))) };
     }
 
-    // 쿠폰 하나에 맞는 파일 찾기.
-    //  순서: ① 코드 → ② 상품명(쿠폰명) 정확히 일치 → ③ 이름 일부 일치 → ④ 브랜드명(opts.brand 일 때만)
-    //  반환: { file, how, dup } | { ambiguous:[파일명…] } | null
-    function findFileForCoupon(index, c, opts) {
+    // ---------- 쿠폰 하나에 맞는 파일 찾기 ----------
+    // 매칭 키(앞에 있을수록 먼저·우선): ① 난수(코드) ② 상품명·쿠폰명 ③ 쿠폰 순번 ④ 브랜드명
+    // 반환: { file, how, dup } | { ambiguous:[파일명…] } | null
+
+    // ① 난수(상품연동코드) → ② 상품명·쿠폰명 정확히 일치 → ②' 이름 일부 일치
+    function findStrongMatch(index, c) {
       const hit = (arr, how) => ({ file: arr[0], how, dup: arr.length - 1 });
       let ambiguous = null;
 
-      // ① 상품연동코드 (외부 쿠폰코드)
+      // ① 난수 = 상품연동코드 (외부 쿠폰코드)
       const ck = c.code ? codeKey(c.code) : '';
       if (ck && /\d/.test(ck) && index.byCode.has(ck)) return hit(index.byCode.get(ck), '코드');
 
@@ -2673,7 +2699,7 @@
         if (index.byName.has(nk)) return hit(index.byName.get(nk), '상품명');
       }
 
-      // ③ 이름 일부 일치: 파일명이 상품명을 포함하거나 그 반대. 후보가 하나일 때만 사용
+      // ②' 이름 일부 일치: 파일명이 상품명을 포함하거나 그 반대. 후보가 하나일 때만 사용
       if (!isWeakKey(c.prodKey)) {
         let best = [], bestLen = 0;
         index.infos.forEach(info => {
@@ -2689,37 +2715,74 @@
         if (best.length === 1) return { file: best[0].file, how: '이름 일부', dup: 0 };
         if (best.length > 1) ambiguous = best.map(i => i.file.name);
       }
+      return ambiguous ? { ambiguous } : null;
+    }
 
-      // ④ 브랜드명: 파일명이 브랜드명을 포함. 여러 개면 상품명과 더 비슷한 파일, 없으면 "브랜드_유의사항" 같은 공통 파일
-      if (opts && opts.brand && c.brandKey.length >= 2) {
-        let cands = index.infos.filter(i => fileHasBrand(i, c.brandKey));
+    const GENERIC_REST_RE = /유의사항|이용안내|안내|공통|대표|이미지|썸네일|기본/g;
+
+    // ③ 쿠폰 순번(파일명 번호 = 쿠폰 #번호) → ④ 브랜드명
+    //  claimed: 다른 쿠폰이 코드/이름으로 이미 가져간 파일 (순번·브랜드 비교에서는 제외)
+    //  opts.plainBrandOnly: 브랜드명만 적힌 파일만 인정 (이미지)   opts.skipDetail: 이름에 '상세'가 든 파일 제외 (이미지)
+    function findWeakMatch(index, c, opts, claimed) {
+      let ambiguous = null;
+
+      // ③ 쿠폰 순번
+      const seqFiles = (index.bySeq.get(c.no) || []).filter(f => !claimed.has(f));
+      if (seqFiles.length === 1) return { file: seqFiles[0], how: '순번', dup: 0 };
+      if (seqFiles.length > 1) ambiguous = seqFiles.map(f => f.name);
+
+      // ④ 브랜드명: 파일명이 브랜드명을 포함.
+      if (opts.brand && c.brandKey.length >= 2) {
+        const usable = i => !claimed.has(i.file) && !(opts.skipDetail && /상세/.test(i.file.name));
+        let cands = index.infos.filter(i => usable(i) && fileHasBrand(i, c.brandKey));
         if (cands.length === 0) {
           // 띄어쓰기 없이 붙여 쓴 경우(맘스터치싸이버거유의사항): 앞부분 일치. 더 긴 다른 브랜드(롯데 ↔ 롯데리아)면 제외
           const longer = BRAND_LIST.map(looseKey).filter(k => k.length > c.brandKey.length && k.startsWith(c.brandKey));
-          cands = index.infos.filter(i => i.baseKey.startsWith(c.brandKey) && !longer.some(k => i.baseKey.startsWith(k)));
+          cands = index.infos.filter(i => usable(i) && i.baseKey.startsWith(c.brandKey) && !longer.some(k => i.baseKey.startsWith(k)));
         }
-        if (cands.length === 1) return { file: cands[0].file, how: '브랜드', dup: 0 };
-        if (cands.length > 1) {
-          const generic = /유의사항|이용안내|안내|공통/g;
-          // 점수: 브랜드·"유의사항"을 뺀 나머지 이름이 상품명에 들어 있거나(또는 그 반대) 하면 높은 점수,
+        if (cands.length > 0) {
+          // 점수: 브랜드·"유의사항" 등을 뺀 나머지 이름이 상품명에 들어 있거나(또는 그 반대) 하면 높은 점수,
           //       그 외에는 겹치는 글자가 3자 이상일 때만 인정 ("싸이버거" ↔ "버거킹 와퍼" 같은 우연한 일치 방지)
           const scored = cands.map(i => {
-            const rest = i.baseKey.replace(c.brandKey, '').replace(generic, '');
+            const rest = i.baseKey.replace(c.brandKey, '').replace(GENERIC_REST_RE, '');
             let score = 0;
             if (rest && c.prodKey && (c.prodKey.includes(rest) || rest.includes(c.prodKey))) score = 100 + rest.length;
             else { const lcs = longestCommonSubstr(rest, c.prodKey); if (lcs >= 3) score = lcs; }
             return { info: i, rest, score };
           });
-          const top = Math.max(...scored.map(x => x.score));
-          const tops = scored.filter(x => x.score === top);
-          if (top > 0 && tops.length === 1) return { file: tops[0].info.file, how: '브랜드', dup: 0 };
-          const plain = scored.filter(x => x.rest === '');
-          if (plain.length === 1) return { file: plain[0].info.file, how: '브랜드', dup: 0 };
-          ambiguous = cands.map(i => i.file.name);
+          const plain = scored.filter(x => x.rest === '');   // "투썸플레이스.jpg" · "투썸플레이스_유의사항.txt" 같은 브랜드 공통 파일
+          const ok = x => ({ file: x.info.file, how: '브랜드', dup: 0 });
+          if (opts.plainBrandOnly) {
+            if (plain.length === 1) return ok(plain[0]);
+            if (plain.length > 1) ambiguous = plain.map(x => x.info.file.name);
+          } else if (scored.length === 1) {
+            const x = scored[0];
+            // 하나뿐이면 쓰되, 상품명과 달라 보이면 확인하라고 표시
+            return { file: x.info.file, how: (x.rest === '' || x.score > 0) ? '브랜드' : '브랜드 · 확인 필요', dup: 0 };
+          } else {
+            const top = Math.max(...scored.map(x => x.score));
+            const tops = scored.filter(x => x.score === top);
+            if (top > 0 && tops.length === 1) return ok(tops[0]);
+            if (plain.length === 1) return ok(plain[0]);
+            ambiguous = scored.map(x => x.info.file.name);
+          }
         }
       }
-
       return ambiguous ? { ambiguous } : null;
+    }
+
+    // 전체 쿠폰을 두 단계로 매칭: 먼저 코드·이름(구체적인 키)으로 가져간 파일을 확정하고,
+    // 남은 쿠폰만 순번·브랜드로 찾는다. (순번/브랜드가 다른 쿠폰의 이름 매칭 파일을 가로채지 않도록)
+    function matchCoupons(index, coupons, opts) {
+      const strong = coupons.map(c => findStrongMatch(index, c));
+      const claimed = new Set(strong.filter(r => r && r.file).map(r => r.file));
+      return coupons.map((c, i) => {
+        const s = strong[i];
+        if (s && s.file) return s;
+        const w = findWeakMatch(index, c, opts || {}, claimed);
+        if (w && w.file) return w;
+        return s || w;
+      });
     }
 
     // 폴더에서 원하는 파일이 하나도 없을 때: 무엇을 읽었는지 알려 준다.
@@ -2740,7 +2803,7 @@
     function handleNoteFolder(input) { return handleFolder(input, 'txt'); }
     function handleAllFolder(input) { return handleFolder(input, 'both'); }
 
-    // mode: 'img' = 이미지(상품명 매칭), 'txt' = 유의사항 TXT(브랜드명 매칭), 'both' = 한 폴더에서 둘 다
+    // mode: 'img' = 이미지, 'txt' = 유의사항 TXT, 'both' = 한 폴더에서 둘 다 (매칭 키는 공통)
     async function handleFolder(input, mode) {
       const boxId = mode === 'txt' ? 'txt-folder-summary' : (mode === 'both' ? 'all-folder-summary' : 'img-folder-summary');
       const all = Array.from(input.files || []);
@@ -2767,21 +2830,21 @@
         };
         const nameList = (files, n) => files.slice(0, n).map(f => f.name).join(', ') + (files.length > n ? ` 외 ${files.length - n}개` : '');
 
-        // ---------- 1) 이미지: 상품명(쿠폰명) 으로 매칭 (코드가 파일명에 있으면 코드 우선) ----------
+        // ---------- 1) 이미지: 난수(코드) · 상품명/쿠폰명 · 쿠폰 순번 · 브랜드명 ----------
         async function doImages() {
           const index = buildFileIndex(imgs);
+          const infos = blocks.map((blk, i) => couponMatchInfo(blk, i + 1));
+          const results = matchCoupons(index, infos, { brand: true, plainBrandOnly: true, skipDetail: true });
           const overwrite = document.getElementById('img-overwrite').checked;
           const usedFiles = new Set();
-          const matched = [], noMatch = [], ambiguous = [], empty = [], skipped = [], failed = [], dups = new Set();
+          const matched = [], noMatch = [], ambiguous = [], skipped = [], failed = [], dups = new Set();
 
           for (let i = 0; i < blocks.length; i++) {
             const block = blocks[i];
             const no = i + 1;
-            const c = couponMatchInfo(block);
-            if (!c.code && c.nameKeys.length === 0) { empty.push(`#${no}`); continue; }
-
-            const label = c.name || c.code;
-            const r = findFileForCoupon(index, c, { brand: false });
+            const c = infos[i];
+            const r = results[i];
+            const label = c.name || c.code || c.brand || '비어 있음';
             if (!r) { noMatch.push(`#${no}(${label})`); continue; }
             if (r.ambiguous) { ambiguous.push(`#${no}(${label}) ↔ ${r.ambiguous.join(' / ')}`); continue; }
 
@@ -2808,10 +2871,9 @@
           pushList(matched);
           if (noMatch.length) {
             lines.push(`⚠️ 이미지를 찾지 못한 쿠폰: ${noMatch.join(', ')}`);
-            lines.push(`   (이미지 파일명에 상품명이 들어 있어야 합니다. 폴더의 이미지: ${nameList(imgs, 8)})`);
+            lines.push(`   (이미지 파일명에 코드 · 상품명 · 쿠폰 번호 · 브랜드명 중 하나가 들어 있어야 합니다. 폴더의 이미지: ${nameList(imgs, 8)})`);
           }
           if (ambiguous.length) lines.push(`⚠️ 후보 이미지가 여러 개라 건너뜀: ${ambiguous.join(' / ')}`);
-          if (empty.length) lines.push(`⚠️ 쿠폰명 · 코드가 비어 있어 이미지 건너뜀: ${empty.join(', ')}`);
           if (skipped.length) lines.push(`이미 이미지가 있어 유지: ${skipped.join(', ')}`);
           if (failed.length) lines.push('⚠️ 변환 실패: ' + failed.join(' / '));
           if (dups.size) lines.push(`⚠️ 같은 이름의 이미지가 여러 개라 첫 번째 파일만 사용: ${Array.from(dups).join(', ')}`);
@@ -2866,31 +2928,33 @@
             }
             for (let i = n; i < blocks.length; i++) unmatchedIdx.push(i);
           } else {
-            // ----- 브랜드명 / 상품명 / 코드 매칭 -----
+            // ----- 난수(코드) · 상품명/쿠폰명 · 쿠폰 순번 · 브랜드명 매칭 -----
+            const infos = blocks.map((blk, i) => couponMatchInfo(blk, i + 1));
+            const results = matchCoupons(index, infos, { brand: true });
             for (let i = 0; i < blocks.length; i++) {
-              const block = blocks[i];
-              const c = couponMatchInfo(block);
-              const r = findFileForCoupon(index, c, { brand: true });
+              const c = infos[i];
+              const r = results[i];
               if (!r) { unmatchedIdx.push(i); continue; }
               if (r.ambiguous) { ambiguous.push(`#${i + 1}(${c.brand || c.name}) ↔ ${r.ambiguous.join(' / ')}`); continue; }
-              const ok = await putNote(block, i + 1, r.file, r.how);
+              const ok = await putNote(blocks[i], i + 1, r.file, r.how);
               if (ok && r.dup > 0) dups.add(r.file.name);
             }
           }
 
           const stillNoMatch = unmatchedIdx.map(i => {
             const c = couponMatchInfo(blocks[i]);
-            return orderMode ? `#${i + 1}` : `#${i + 1}(${c.brand || c.name || c.code || '비어 있음'})`;
+            return orderMode ? `#${i + 1}` : `#${i + 1}(${c.name || c.brand || c.code || '비어 있음'})`;
           });
 
           if (usedFiles.size) anyMatched = true;
-          lines.push(`✅ 유의사항(TXT) ${matched.length}건 입력 — ${orderMode ? '순서대로' : '브랜드명 · 상품명 · 코드 매칭'}` +
+          lines.push(`✅ 유의사항(TXT) ${matched.length}건 입력 — ${orderMode ? '순서대로' : '난수 · 이름 · 순번 · 브랜드 매칭'}` +
                      ` (폴더 내 TXT ${txts.length}개 / 쿠폰 ${blocks.length}건)`);
           if (orderMode && matched.length) lines.push('⚠️ 파일명 순서대로 넣었습니다. 내용이 맞는지 확인하세요:');
           pushList(matched);
+          if (matched.some(t => t.includes('확인 필요'))) lines.push('⚠️ "확인 필요"는 브랜드가 같아서 넣었지만 파일명이 상품명과 달라 보이는 경우입니다. 내용을 확인하세요.');
           if (stillNoMatch.length) {
             lines.push(`⚠️ TXT를 넣지 못한 쿠폰${orderMode ? ' (TXT 부족)' : ''}: ${stillNoMatch.join(', ')}`);
-            if (!orderMode) lines.push(`   (TXT 파일명이 브랜드명으로 시작해야 합니다. 예: 투썸플레이스_유의사항.txt / 폴더의 TXT: ${nameList(txts, 8)})`);
+            if (!orderMode) lines.push(`   (TXT 파일명에 코드 · 상품명 · 쿠폰 번호 · 브랜드명 중 하나가 들어 있어야 합니다. 예: 투썸플레이스_유의사항.txt / 폴더의 TXT: ${nameList(txts, 8)})`);
           }
           if (ambiguous.length) lines.push(`⚠️ 후보 TXT가 여러 개라 건너뜀: ${ambiguous.join(' / ')}`);
           if (skipped.length) lines.push(`이미 유의사항이 있어 유지: ${skipped.join(', ')}`);
