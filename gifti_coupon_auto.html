@@ -1391,7 +1391,8 @@
       const bl = document.getElementById('brand-list');
       BRAND_LIST.forEach(b => { const o = document.createElement('option'); o.value = b; bl.appendChild(o); });
       const ml = document.getElementById('merchant-list');
-      MERCHANT_LIST.forEach(m => {
+      // '사용안함'으로 적힌 가맹점은 드롭다운 목록에서 숨긴다. (직접 입력하면 목록에 있는 이름으로 인정됨)
+      MERCHANT_LIST.filter(m => m[1] !== '사용안함').forEach(m => {
         const o = document.createElement('option');
         o.value = m[0];
         o.label = m[1];
@@ -1443,7 +1444,7 @@
         if (shown.length === 0) {
           const none = document.createElement('div');
           none.className = 'combo-empty';
-          none.textContent = '일치하는 항목이 없습니다 (어드민 목록에서 선택해 주세요)';
+          none.textContent = '일치하는 항목이 없습니다';
           panel.appendChild(none);
           active = -1;
           return;
