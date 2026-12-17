@@ -2009,7 +2009,10 @@
     function buildBenefitText(parts) {
       return parts
         .filter(([, v]) => v && String(v).trim() !== '')
-        .map(([label, v]) => `[${label}]\n${String(v).replace(/\r\n?/g, '\n').trim()}`)
+        .map(([label, v]) => {
+          const text = String(v).replace(/\r\n?/g, '\n').trim();
+          return label ? `[${label}]\n${text}` : text;     // 제목이 없는 항목은 본문만
+        })
         .join('\n\n');
     }
 
@@ -2049,6 +2052,7 @@
         place:    findCol(h => h === '사용장소', h => h.includes('사용장소')),       // 선택 열 (B2B 양식)
         notice:   findCol(h => h === '유의사항', h => h.includes('유의사항')),       // 선택 열 (B2B 양식)
         limit:    findCol(h => h === '사용제한', h => h.includes('사용제한')),       // 선택 열 (B2B 양식)
+        footer:   findCol(h => h === '하단추가메세지', h => h.includes('하단추가')),   // 선택 열: 유의사항 맨 아래에 이어 붙임
         settle:   findCol(h => h === '정산방식', h => h.includes('정산방식')),       // B2B 양식 판별용
         // ----- 선택 열 (즐거운 등 B2C 등록요청 양식) -----
         merchantNo: findCol(h => h === '가맹점번호', h => h.includes('가맹점번호')),
@@ -2100,7 +2104,8 @@
           benefit: buildBenefitText([
             ['사용장소', cell(cols.place)],
             ['유의사항', cell(cols.notice)],
-            ['사용제한', cell(cols.limit)]
+            ['사용제한', cell(cols.limit)],
+            ['', cell(cols.footer)]            // 하단추가메세지: 제목 없이 맨 아래에 이어 붙임
           ])
         });
         if (cols.sale < 0) rows[rows.length - 1].sale = rows[rows.length - 1].offer;
@@ -2113,7 +2118,7 @@
         rows: rows,
         hasBrand: cols.brand >= 0,
         hasValidity: cols.validity >= 0,
-        hasBenefit: cols.place >= 0 || cols.notice >= 0 || cols.limit >= 0,
+        hasBenefit: cols.place >= 0 || cols.notice >= 0 || cols.limit >= 0 || cols.footer >= 0,
         hasImageUrl: cols.imageUrl >= 0,
         saleFromOffer: cols.sale < 0,
         hasMerchantNo: cols.merchantNo >= 0,
@@ -2122,8 +2127,8 @@
         hasLink: cols.link >= 0,
         hasQty: cols.qty >= 0,
         hasRemark: remarkCols.length > 0,
-        // 판매가 열이 없고 정산방식/매체제공가 열이 있으면 B2B(넥스커스) 양식으로 본다.
-        isB2BFormat: cols.sale < 0 && (cols.settle >= 0 || header[cols.offer] === '매체제공가'),
+        // 제공가 열 이름이 '매체제공가'이거나, 판매가 열 없이 정산방식 열이 있으면 B2B(넥스커스 · 포인트콘 상품정보) 양식으로 본다.
+        isB2BFormat: header[cols.offer] === '매체제공가' || (cols.sale < 0 && cols.settle >= 0),
         used: {
           name: rawHeader[cols.name],
           code: rawHeader[cols.code],
@@ -2427,6 +2432,7 @@
           parsed.saleFromOffer ? '판매가 열 없음 → 판매가격 = 제공가와 동일하게 입력' : `판매가(${u.sale}) → 판매가격`,
           `제공가(${u.offer}) → 제공가격`
         ];
+        if (parsed.hasBenefit) lines.push('하단추가메세지가 있으면 → 유의사항 맨 아래에 이어 붙임');
         if (parsed.isB2BFormat) lines.push('B2B 양식으로 인식 → 쿠폰구분 B2B, 가맹점 B2B (0) 자동 입력 (마케팅프로그램은 직접 선택)');
         if (parsed.hasMerchantNo) lines.push('가맹점번호 → 가맹점 (목록에서 번호로 찾아 입력)');
         if (parsed.hasKind || parsed.hasType || parsed.hasLink) lines.push('쿠폰유형 · 쿠폰타입 · 연동구분 → 같은 이름의 라디오 선택');
