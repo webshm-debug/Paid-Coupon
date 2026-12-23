@@ -2022,7 +2022,7 @@
       return m ? String(Number(m[0])) : '';
     }
 
-    // 사용장소 / 유의사항 / 사용제한 → 쿠폰혜택 및 유의사항 본문 (값이 있는 항목만, 제목을 붙여 이어 붙임)
+    // 유의사항 / 사용제한 / 하단추가메세지 → 쿠폰혜택 및 유의사항 본문 (값이 있는 항목만, 이 순서대로 이어 붙임)
     function buildBenefitText(parts) {
       return parts
         .filter(([, v]) => v && String(v).trim() !== '')
@@ -2031,6 +2031,15 @@
           return label ? `[${label}]\n${text}` : text;     // 제목이 없는 항목은 본문만
         })
         .join('\n\n');
+    }
+
+    // 메모 열(공동구매 / 상시) → 서비스타입. 상시 = e쿠폰. 인식하지 못하면 ''.
+    function pickService(v) {
+      const t = normHeader(v).toLowerCase();
+      if (!t) return '';
+      if (t.includes('공동구매')) return '공동구매';
+      if (t.includes('상시') || t.includes('e쿠폰') || t.includes('이쿠폰')) return 'e쿠폰';
+      return '';
     }
 
     // 시트(2차원 배열)에서 상품 목록을 뽑는다.
@@ -2071,6 +2080,7 @@
         limit:    findCol(h => h === '사용제한', h => h.includes('사용제한')),       // 선택 열 (B2B 양식)
         footer:   findCol(h => h === '하단추가메세지', h => h.includes('하단추가')),   // 선택 열: 유의사항 맨 아래에 이어 붙임
         settle:   findCol(h => h === '정산방식', h => h.includes('정산방식')),       // B2B 양식 판별용
+        memo:     findCol(h => h === '메모'),                                         // 선택 열: 공동구매 / 상시(=e쿠폰) → 서비스타입
         // ----- 선택 열 (즐거운 등 B2C 등록요청 양식) -----
         merchantNo: findCol(h => h === '가맹점번호', h => h.includes('가맹점번호')),
         kind:     findCol(h => h === '쿠폰유형'),
@@ -2118,11 +2128,12 @@
           offer: toPrice(cell(cols.offer)),
           validity: toValidityDays(cell(cols.validity)),
           imageUrl: /^https?:\/\//i.test(cell(cols.imageUrl)) ? cell(cols.imageUrl) : '',
+          svc: pickService(cell(cols.memo)),
+          memoText: cell(cols.memo),
           benefit: buildBenefitText([
-            ['사용장소', cell(cols.place)],
             ['유의사항', cell(cols.notice)],
             ['사용제한', cell(cols.limit)],
-            ['', cell(cols.footer)]            // 하단추가메세지: 제목 없이 맨 아래에 이어 붙임
+            ['', cell(cols.footer)]            // 하단추가메세지: 제목 없이 맨 아래에 이어 붙임 (사용장소는 유의사항에 넣지 않음)
           ])
         });
         if (cols.sale < 0) rows[rows.length - 1].sale = rows[rows.length - 1].offer;
@@ -2135,7 +2146,8 @@
         rows: rows,
         hasBrand: cols.brand >= 0,
         hasValidity: cols.validity >= 0,
-        hasBenefit: cols.place >= 0 || cols.notice >= 0 || cols.limit >= 0 || cols.footer >= 0,
+        hasBenefit: cols.notice >= 0 || cols.limit >= 0 || cols.footer >= 0,
+        hasMemo: cols.memo >= 0,
         hasImageUrl: cols.imageUrl >= 0,
         saleFromOffer: cols.sale < 0,
         hasMerchantNo: cols.merchantNo >= 0,
@@ -2263,6 +2275,16 @@
             if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
           });
 
+        // 메모(공동구매 / 상시) → 서비스타입 (상시 = e쿠폰)
+        if (parsed.hasMemo) {
+          if (r.svc) {
+            const radio = Array.from(block.querySelectorAll('input[type="radio"]')).find(x => x.dataset.name === '서비스타입' && x.value === r.svc);
+            if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+          } else {
+            warnings.push(`쿠폰 #${i + 1}: ${r.memoText ? `메모 "${r.memoText}"을(를) 인식하지 못해` : '메모가 비어 있어'} 서비스타입은 기존 선택을 유지했습니다.`);
+          }
+        }
+
         // 수량 → 총 발급수량 / 비고의 '기간연장불가' → 기간연장 불가 체크
         if (parsed.hasQty && r.qty !== '') setBlockField(block, '총 발급수량', r.qty);
         if (parsed.hasRemark) {
@@ -2289,7 +2311,7 @@
           setBlockField(block, '고객에게 보여질 사용처', rb.name);
         }
 
-        // 쿠폰혜택 및 유의사항: 엑셀(사용장소/유의사항/사용제한)에 내용이 있을 때만 덮어쓴다.
+        // 쿠폰혜택 및 유의사항: 엑셀(유의사항/사용제한/하단추가메세지)에 내용이 있을 때만 덮어쓴다.
         if (parsed.hasBenefit && r.benefit) {
           setBlockField(block, '쿠폰혜택 및 유의사항', r.benefit);
         }
@@ -2449,14 +2471,14 @@
           parsed.saleFromOffer ? '판매가 열 없음 → 판매가격 = 제공가와 동일하게 입력' : `판매가(${u.sale}) → 판매가격`,
           `제공가(${u.offer}) → 제공가격`
         ];
-        if (parsed.hasBenefit) lines.push('하단추가메세지가 있으면 → 유의사항 맨 아래에 이어 붙임');
         if (parsed.isB2BFormat) lines.push('B2B 양식으로 인식 → 쿠폰구분 B2B, 가맹점 B2B (0) 자동 입력 (마케팅프로그램은 직접 선택)');
         if (parsed.hasMerchantNo) lines.push('가맹점번호 → 가맹점 (목록에서 번호로 찾아 입력)');
         if (parsed.hasKind || parsed.hasType || parsed.hasLink) lines.push('쿠폰유형 · 쿠폰타입 · 연동구분 → 같은 이름의 라디오 선택');
         if (parsed.hasQty) lines.push('수량 → 총 발급수량');
         if (parsed.hasRemark) lines.push('비고에 "기간연장불가"가 있으면 → 기간연장 불가 체크');
         if (parsed.hasBrand) lines.push('브랜드명 → 브랜드, 고객에게 보여질 사용처 (브랜드가 있는 행)');
-        if (parsed.hasBenefit) lines.push('사용장소 · 유의사항 · 사용제한 → 쿠폰혜택 및 유의사항 ([항목명] 제목을 붙여 이어서 입력)');
+        if (parsed.hasBenefit) lines.push('유의사항 → 사용제한 → 하단추가메세지 순서로 쿠폰혜택 및 유의사항에 이어서 입력 (사용장소는 넣지 않음)');
+        if (parsed.hasMemo) lines.push('메모 → 서비스타입 (공동구매 = 공동구매 / 상시 = e쿠폰)');
         if (parsed.hasValidity) lines.push(`유효기간(${u.validity}) → 유효기간(일)`);
         if (result.extraBlocks > 0) {
           lines.push(`※ 엑셀(${result.count}건)보다 많은 쿠폰 블록 ${result.extraBlocks}개는 그대로 두었습니다.`);
