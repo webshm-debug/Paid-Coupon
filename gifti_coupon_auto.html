@@ -770,6 +770,19 @@
       color: #ffb3c0;
     }
 
+    /* 설정 확인표 */
+    .review-box { margin-top: 14px; padding: 12px 14px; background: #1a1538; border: 1px solid rgba(120, 140, 255, 0.45);
+      border-radius: 10px; font-size: 13px; color: #e0e0e0; text-align: left; }
+    .review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-weight: 700; }
+    .review-scroll { overflow-x: auto; }
+    .review-table { border-collapse: collapse; width: 100%; min-width: 700px; }
+    .review-table th, .review-table td { border: 1px solid rgba(255, 255, 255, 0.15); padding: 5px 8px; vertical-align: top; line-height: 1.5; }
+    .review-table th { background: rgba(255, 255, 255, 0.07); }
+    .review-table th, .review-table td { word-break: keep-all; }
+    .review-table tr.review-bad td { background: rgba(255, 90, 120, 0.16); color: #ffc2cd; }
+    .review-note { margin-top: 8px; line-height: 1.6; }
+    .review-note.bad { color: #ffb3c0; }
+
     /* ===== 쿠폰 선택 + 일괄 변경 ===== */
     .block-head-actions {
       display: flex;
@@ -1071,7 +1084,17 @@
           * 계약처 · 사용기간 · 혜택 등 공통 항목은 쿠폰 #1에 먼저 입력한 뒤 올리면 모든 쿠폰에 복사됩니다.</div>
       </div>
       <label class="excel-option"><input type="checkbox" id="excel-brand-prefix"> 쿠폰명 앞에 브랜드명 붙이기</label>
+      <label class="excel-option">쿠폰구분
+        <select id="excel-kind-mode">
+          <option value="auto" selected>자동 (양식에 따름)</option>
+          <option value="B2C">B2C 고정</option>
+          <option value="B2B">B2B 고정</option>
+        </select>
+        <span style="opacity:.75;"> · 자동: 메모(공동구매/상시) 양식 = B2C, 매체제공가 B2B 양식 = B2B</span>
+      </label>
       <div id="excel-summary" class="excel-summary" style="display:none;"></div>
+      <div id="review-box" class="review-box" style="display:none;"></div>
+      <div style="margin-top:8px;"><button type="button" class="bulk-mini-btn" onclick="renderReview(true)">📋 설정 확인표 보기</button></div>
 
       <div class="img-folder-box">
         <input type="file" id="all-folder-input" webkitdirectory multiple style="display:none;" onchange="handleAllFolder(this)">
@@ -2033,6 +2056,27 @@
         .join('\n\n');
     }
 
+    // ===== 엑셀 양식 케이스 (양식이 늘면 여기에 규칙을 추가) =====
+    //  ① JIRA 신규등록 양식 : 메모 열에 공동구매/상시 → 쿠폰구분 B2C + 서비스타입별 프리셋(SERVICE_PRESETS)
+    //  ② B2B 양식(매체제공가 / 정산방식, 메모 없음) → 쿠폰구분 B2B, 가맹점 B2B (0)
+    //  ③ 즐거운 등 B2C 등록요청 양식(가맹점번호 · 쿠폰유형 · 쿠폰타입 · 연동구분 · 수량 열) → 열 값대로
+    //  ④ 그 외 기본 양식 → 상품명 · 코드 · 가격만 입력
+    // 서비스타입별 프리셋 (메모=공동구매 / 상시)
+    const SERVICE_PRESETS = {
+      '공동구매': { merchantNo: '90593231', noExt: true,  validity: '93'  },
+      'e쿠폰':   { merchantNo: '90592117', noExt: false, validity: '366' }
+    };
+    // JIRA 양식 공통 설정 (요청서: 미노출 · 교환형 · 외부연동형 · 쿠프마케팅 · 일반상품 · 일반회원 · 가중치 100)
+    const JIRA_COMMON_RADIOS = { '리스트 노출': '비노출', '쿠폰유형': '교환형', '쿠폰타입': '외부 연동형',
+                                 '연동구분': '쿠프마케팅', '상품구분': '일반상품', '회원구분': '일반' };
+
+    function setRadioValue(block, key, val) {
+      const r = Array.from(block.querySelectorAll('input[type="radio"]')).find(x => x.dataset.name === key && x.value === val);
+      if (!r) return false;
+      if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+      return true;
+    }
+
     // 메모 열(공동구매 / 상시) → 서비스타입. 상시 = e쿠폰. 인식하지 못하면 ''.
     function pickService(v) {
       const t = normHeader(v).toLowerCase();
@@ -2148,6 +2192,7 @@
         hasValidity: cols.validity >= 0,
         hasBenefit: cols.notice >= 0 || cols.limit >= 0 || cols.footer >= 0,
         hasMemo: cols.memo >= 0,
+        isJiraFormat: cols.memo >= 0 && rows.some(r => r.svc),   // 메모에 공동구매/상시가 있는 신규등록(JIRA 요청) 양식
         hasImageUrl: cols.imageUrl >= 0,
         saleFromOffer: cols.sale < 0,
         hasMerchantNo: cols.merchantNo >= 0,
@@ -2238,14 +2283,11 @@
       const blocks = getBlocks();
       const warnings = [];
 
-      if (parsed.isB2BFormat) {
-        blocks.slice(0, rows.length).forEach(block => {
-          const radio = block.querySelector('input[type="radio"][data-name="쿠폰구분"][value="B2B"]');
-          if (radio && !radio.checked) {
-            radio.checked = true;
-            radio.dispatchEvent(new Event('change', { bubbles: true }));   // 마케팅프로그램 행 · 가맹점 B2B (0) 자동 처리
-          }
-        });
+      // 쿠폰구분: 선택값(자동 / B2C / B2B)에 따른다. 자동 = JIRA 양식은 B2C, B2B 양식은 B2B, 그 외는 그대로 둠.
+      const kindMode = (document.getElementById('excel-kind-mode') || {}).value || 'auto';
+      const kind = kindMode !== 'auto' ? kindMode : (parsed.isJiraFormat ? 'B2C' : (parsed.isB2BFormat ? 'B2B' : ''));
+      if (kind) {
+        blocks.slice(0, rows.length).forEach(block => setRadioValue(block, '쿠폰구분', kind));   // B2B면 마케팅프로그램 행 · 가맹점 B2B (0) 자동 처리
       }
 
       rows.forEach((r, i) => {
@@ -2276,10 +2318,18 @@
           });
 
         // 메모(공동구매 / 상시) → 서비스타입 (상시 = e쿠폰)
+        let preset = null;
         if (parsed.hasMemo) {
           if (r.svc) {
-            const radio = Array.from(block.querySelectorAll('input[type="radio"]')).find(x => x.dataset.name === '서비스타입' && x.value === r.svc);
-            if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+            setRadioValue(block, '서비스타입', r.svc);
+            if (kind !== 'B2B') {            // B2C로 등록하는 메모 양식: 서비스타입별 가맹점 등 요청서 설정을 같이 넣는다
+              preset = SERVICE_PRESETS[r.svc] || null;
+              Object.entries(JIRA_COMMON_RADIOS).forEach(([k, v]) => setRadioValue(block, k, v));
+              setBlockField(block, '노출우선순위', '100');
+              const pm = preset && MERCHANT_LIST.find(m => m[0].includes(`(${preset.merchantNo})`));
+              if (pm) setBlockField(block, '가맹점', pm[0]);
+              else warnings.push(`쿠폰 #${i + 1}: ${r.svc} 가맹점(${preset ? preset.merchantNo : ''})을 목록에서 찾지 못했습니다. 가맹점은 직접 선택해 주세요.`);
+            }
           } else {
             warnings.push(`쿠폰 #${i + 1}: ${r.memoText ? `메모 "${r.memoText}"을(를) 인식하지 못해` : '메모가 비어 있어'} 서비스타입은 기존 선택을 유지했습니다.`);
           }
@@ -2290,6 +2340,10 @@
         if (parsed.hasRemark) {
           const noExtCb = block.querySelector('.no-extension-cb');
           if (noExtCb) noExtCb.checked = !!r.noExt;
+        }
+        if (preset) {                       // 서비스타입 프리셋: 공동구매 = 기간연장불가 체크 / e쿠폰 = 해제
+          const noExtCb = block.querySelector('.no-extension-cb');
+          if (noExtCb) noExtCb.checked = preset.noExt || (parsed.hasRemark && !!r.noExt);
         }
 
         if (parsed.hasBrand && r.brand) {
@@ -2319,6 +2373,8 @@
         // 유효기간(일): 엑셀 값이 있을 때만 덮어쓴다.
         if (parsed.hasValidity && r.validity) {
           setBlockField(block, '유효기간', r.validity);
+        } else if (preset) {
+          setBlockField(block, '유효기간', preset.validity);   // 엑셀에 유효기간이 없으면 서비스타입 기본값(공동구매 93 / e쿠폰 366)
         }
 
         const miss = [];
@@ -2471,7 +2527,11 @@
           parsed.saleFromOffer ? '판매가 열 없음 → 판매가격 = 제공가와 동일하게 입력' : `판매가(${u.sale}) → 판매가격`,
           `제공가(${u.offer}) → 제공가격`
         ];
-        if (parsed.isB2BFormat) lines.push('B2B 양식으로 인식 → 쿠폰구분 B2B, 가맹점 B2B (0) 자동 입력 (마케팅프로그램은 직접 선택)');
+        const kindModeSel = document.getElementById('excel-kind-mode').value;
+        const kindUsed = kindModeSel !== 'auto' ? kindModeSel : (parsed.isJiraFormat ? 'B2C' : (parsed.isB2BFormat ? 'B2B' : ''));
+        if (parsed.isJiraFormat) lines.push(`인식한 양식: 신규등록(메모 공동구매/상시) → 쿠폰구분 ${kindUsed}${kindUsed === 'B2C' ? ', 서비스타입별 가맹점 · 기간연장불가 · 미노출 · 교환형 · 외부 연동형 · 쿠프마케팅 · 일반상품 · 일반회원 · 우선순위 100 자동 입력' : ' (B2B 고정이라 서비스타입별 설정은 넣지 않음)'}`);
+        else if (parsed.isB2BFormat) lines.push(`인식한 양식: B2B 상품정보(매체제공가) → 쿠폰구분 ${kindUsed}` + (kindUsed === 'B2B' ? ', 가맹점 B2B (0) 자동 입력 (마케팅프로그램은 직접 선택)' : ''));
+        else lines.push(`인식한 양식: 기본(상품명 · 코드 · 가격)` + (kindUsed ? ` → 쿠폰구분 ${kindUsed}` : ''));
         if (parsed.hasMerchantNo) lines.push('가맹점번호 → 가맹점 (목록에서 번호로 찾아 입력)');
         if (parsed.hasKind || parsed.hasType || parsed.hasLink) lines.push('쿠폰유형 · 쿠폰타입 · 연동구분 → 같은 이름의 라디오 선택');
         if (parsed.hasQty) lines.push('수량 → 총 발급수량');
@@ -2489,6 +2549,7 @@
           : '※ 계약명 · 쿠폰이미지 등 쿠폰마다 달라지는 항목은 직접 확인해 주세요.');
 
         showExcelSummary(lines.join('\n'), false);
+        renderReview(false);
         jumpToCoupon(1);
 
         // 이미지URL 열이 있으면 이어서 이미지를 내려받아 각 쿠폰에 넣는다. (결과는 같은 요약 박스에 갱신)
@@ -3579,8 +3640,111 @@
       return confirm(msg);
     }
 
+    // ===== 설정 확인표: 쿠폰들의 핵심 설정을 같은 값끼리 묶어서 보여 준다 =====
+    const REVIEW_KEYS = ['서비스타입', '쿠폰구분', '가맹점', '유효기간', '기간연장 불가'];
+    const REVIEW_ETC = ['리스트 노출', '쿠폰유형', '쿠폰타입', '연동구분', '상품구분', '회원구분', '노출우선순위'];
+
+    function blockSettings(block) {
+      const v = getUserInputValues(block, 0);
+      return v;
+    }
+
+    // 서비스타입과 가맹점이 안 맞는 쿠폰 번호들 (B2C만 검사: 공동구매는 '공동구매_…' 가맹점, e쿠폰은 '공동구매_…'가 아니어야 함)
+    function findServiceMerchantMismatch() {
+      const bad = [];
+      getBlocks().forEach((block, i) => {
+        const v = blockSettings(block);
+        const m = (v['가맹점'] || '').trim();
+        if (!m || v['쿠폰구분'] === 'B2B') return;
+        const isGroup = m.startsWith('공동구매_');
+        if ((v['서비스타입'] === '공동구매' && !isGroup) || (v['서비스타입'] === 'e쿠폰' && isGroup)) {
+          bad.push({ no: i + 1, svc: v['서비스타입'], merchant: m });
+        }
+      });
+      return bad;
+    }
+
+    function renderReview(scroll) {
+      const box = document.getElementById('review-box');
+      const blocks = getBlocks();
+      const groups = new Map();
+      blocks.forEach((block, i) => {
+        const v = blockSettings(block);
+        const key = REVIEW_KEYS.concat(REVIEW_ETC).map(k => v[k] || '').join('\u0001');
+        if (!groups.has(key)) groups.set(key, { v: v, nos: [] });
+        groups.get(key).nos.push(i + 1);
+      });
+      const mismatch = new Set(findServiceMerchantMismatch().map(x => x.no));
+      // 같은 서비스타입 안에서 가장 많은 묶음이 기준, 나머지는 '다른 값'으로 표시
+      const top = new Map();
+      groups.forEach(g => {
+        const t = g.v['서비스타입'] || '';
+        if (!top.has(t) || g.nos.length > top.get(t).nos.length) top.set(t, g);
+      });
+
+      box.textContent = '';
+      const head = document.createElement('div');
+      head.className = 'review-head';
+      const title = document.createElement('span');
+      title.textContent = `📋 설정 확인표 (쿠폰 ${blocks.length}건 / 묶음 ${groups.size}개)`;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'bulk-mini-btn'; btn.textContent = '새로고침';
+      btn.onclick = () => renderReview(false);
+      head.append(title, btn);
+      box.append(head);
+
+      const wrap = document.createElement('div'); wrap.className = 'review-scroll';
+      const table = document.createElement('table'); table.className = 'review-table';
+      const thead = document.createElement('tr');
+      ['건수', ...REVIEW_KEYS, '그 외 설정 (' + REVIEW_ETC.join(' / ') + ')', '쿠폰 #'].forEach(h => { const th = document.createElement('th'); th.textContent = h; thead.append(th); });
+      table.append(thead);
+      let badRows = 0;
+      Array.from(groups.values()).sort((a, b) => (a.v['서비스타입'] || '').localeCompare(b.v['서비스타입'] || '') || b.nos.length - a.nos.length)
+        .forEach(g => {
+          const odd = top.get(g.v['서비스타입'] || '') !== g;
+          const bad = odd || g.nos.some(n => mismatch.has(n));
+          if (bad) badRows++;
+          const tr = document.createElement('tr');
+          if (bad) tr.className = 'review-bad';
+          const cells = [String(g.nos.length) + (bad ? ' ⚠️' : ''),
+            ...REVIEW_KEYS.map(k => k === '기간연장 불가' ? (g.v[k] === 'Y' ? '체크' : '해제') : (g.v[k] || '(비어 있음)')),
+            REVIEW_ETC.map(k => g.v[k] || '-').join(' / '), fmtNums(g.nos)];
+          cells.forEach(t => { const td = document.createElement('td'); td.textContent = t; tr.append(td); });
+          table.append(tr);
+        });
+      wrap.append(table); box.append(wrap);
+
+      // 브랜드 분포 / 어드민 목록에 없는 브랜드
+      const brands = new Map(); let noBrand = 0, unknownBrand = [];
+      blocks.forEach((block, i) => {
+        const el = block.querySelector('[data-name="브랜드"]'); const b = el ? el.value.trim() : '';
+        if (!b) { noBrand++; return; }
+        brands.set(b, (brands.get(b) || 0) + 1);
+        if (!BRAND_KEYS.has(listKey(b))) unknownBrand.push(`#${i + 1}(${b})`);
+      });
+      const bl = document.createElement('div'); bl.className = 'review-note';
+      bl.textContent = '브랜드: ' + (Array.from(brands.entries()).map(([b, n]) => `${b} ${n}`).join(' · ') || '없음') +
+        (noBrand ? ` · (비어 있음 ${noBrand})` : '');
+      box.append(bl);
+      const notes = [];
+      if (unknownBrand.length) notes.push(`⚠️ 어드민 브랜드 목록에 없음: ${unknownBrand.join(', ')}`);
+      if (mismatch.size) notes.push(`⚠️ 서비스타입과 가맹점이 맞지 않음: ${fmtNums(Array.from(mismatch))} (공동구매는 '공동구매_…' 가맹점, e쿠폰은 그 외 가맹점이어야 합니다)`);
+      if (badRows > 0 && !mismatch.size) notes.push('⚠️ 빨간 줄은 같은 서비스타입의 다수 설정과 다른 쿠폰입니다. 의도한 값인지 확인하세요.');
+      notes.forEach(t => { const d = document.createElement('div'); d.className = 'review-note bad'; d.textContent = t; box.append(d); });
+      box.style.display = 'block';
+      if (scroll) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
     async function generateZipFile() {
       if (!validateRequiredFields()) return;
+      const svcBad = findServiceMerchantMismatch();
+      if (svcBad.length) {
+        renderReview(true);
+        alert('서비스타입과 가맹점이 맞지 않는 쿠폰이 있어 ZIP을 만들 수 없습니다.\n(공동구매는 \'공동구매_…\' 가맹점, e쿠폰은 그 외 가맹점을 써야 합니다)\n\n' +
+          svcBad.slice(0, 15).map(x => `#${x.no}: ${x.svc} / ${x.merchant}`).join('\n') + (svcBad.length > 15 ? `\n… 외 ${svcBad.length - 15}건` : '') +
+          '\n\n가맹점이나 서비스타입을 고친 뒤 다시 눌러 주세요.');
+        return;
+      }
       if (!confirmAdminLists()) return;
 
       const zip = new JSZip();
